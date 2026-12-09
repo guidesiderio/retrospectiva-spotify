@@ -12,3 +12,12 @@ dist/
 data/
 *.duckdb
 *.duckdb.wal
+
+# Dados do Spotify nunca entram no git
+*.zip
+my_spotify_data*/
+Spotify Extended Streaming History/
+Streaming_History_*.json
+*.parquet
+saida/
+privado/
