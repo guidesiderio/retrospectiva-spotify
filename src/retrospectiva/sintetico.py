@@ -430,7 +430,7 @@ def gerar_registros(
 
         pesos_artistas = [a.popularidade(t) for a in artistas]
         podcasts_ativos = [(nome, peso) for nome, peso, ano in PODCASTS if t >= ano]
-        prob_podcast = 0.0 if not podcasts_ativos else min(0.3, 0.06 + 0.04 * (t - 2019))
+        prob_podcast = 0.0 if not podcasts_ativos else min(0.2, 0.04 + 0.03 * (t - 2019))
 
         for minuto_inicio in inicios:
             local = datetime(d.year, d.month, d.day, tzinfo=tz) + timedelta(minutes=minuto_inicio)
@@ -532,7 +532,7 @@ def _escolher_faixa(rng: random.Random, artista: Artista, t: float) -> Faixa:
     for i, faixa in enumerate(artista.faixas):
         peso = 1.0 / (1 + 0.25 * i)  # as primeiras faixas são os "hits"
         if faixa.nostalgica:
-            peso *= 4.0
+            peso *= 2.5
         pesos.append(peso)
     return _escolher_ponderado(rng, artista.faixas, pesos)
 
