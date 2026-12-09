@@ -1,0 +1,36 @@
+# Plano: Retrospectiva do Spotify de todos os anos
+
+## Objetivo
+
+A partir do "Histórico de streaming estendido" que o Spotify entrega por pedido de privacidade, montar no DuckDB uma retrospectiva da vida inteira: artistas por ano, horários e dias em que mais ouve, músicas que voltam depois de anos, estações do ano, pulos, descobertas. É leve e divertido e treina análise de dados com arquivo real.
+
+## Situação dos dados
+
+O arquivo real ainda não existe: o Guilherme precisa pedi-lo (pode levar até 30 dias). Por isso o projeto inteiro deve funcionar primeiro com dados sintéticos fiéis ao formato oficial, e trocar para os reais com um único comando quando o arquivo chegar.
+
+- Formato: arquivos `Streaming_History_Audio_*.json` (e `Streaming_History_Video_*.json`) dentro de um zip, cada um uma lista de registros com campos como `ts`, `platform`, `ms_played`, `conn_country`, `master_metadata_track_name`, `master_metadata_album_artist_name`, `master_metadata_album_album_name`, `spotify_track_uri`, `episode_name`, `episode_show_name`, `spotify_episode_uri`, `reason_start`, `reason_end`, `shuffle`, `skipped`, `offline`, `offline_timestamp`, `incognito_mode` (confira a documentação atual do Spotify, "Understanding my data", e registre o formato em `docs/dados.md`).
+
+## Stack
+
+Python 3.12 + uv, DuckDB, gerador de dados sintéticos realista (gostos que mudam com os anos, artistas que somem e voltam, padrão de horário de estudante, fuso America/Fortaleza), relatório como site estático (Vite + React + TS, visual de "retrospectiva" com personalidade, usando a skill `frontend-design`) publicado na Vercel com os dados de exemplo. Nada de dados pessoais reais no git nem na Vercel sem decisão do Guilherme.
+
+## Tarefas (núcleo)
+
+- [ ] Estrutura do repositório (uv, ruff, pytest, CI), `.gitignore` cobrindo `data/` e qualquer zip do Spotify.
+- [ ] Documentar o formato em `docs/dados.md` e escrever o gerador sintético (vários anos, ~100 mil reproduções).
+- [ ] Ingestão: aceita o zip ou a pasta do Spotify, lê todos os arquivos, normaliza fuso horário, separa música de podcast, grava Parquet; testes.
+- [ ] Análises em SQL no DuckDB (arquivos em `sql/`), com testes nos dados sintéticos: top artistas e músicas por ano, horas ouvidas por ano e mês, mapa de calor dia da semana × hora, "músicas que voltaram" (intervalo grande entre reproduções), artista de cada fase da vida, taxa de pulo por artista, primeira vez que ouviu cada artista favorito, sessões de escuta (gaps de 30 min), plataformas usadas, podcasts.
+- [ ] CLI `retrospectiva gerar --entrada <zip>` que roda tudo e exporta JSON para o site.
+- [ ] Site da retrospectiva: narrativa ano a ano, gráficos, cartões compartilháveis; funciona com o JSON exportado.
+- [ ] Deploy na Vercel com os dados sintéticos (deixar claro na página que é uma demonstração).
+- [ ] README completo e `PENDENCIAS-PARA-VOCE.md` com o passo a passo para pedir o histórico estendido (Spotify → Conta → Privacidade → "Histórico de streaming estendido") e para rodar com o arquivo real quando chegar.
+
+## Extras
+
+- [ ] Modo "privado": gerar o site localmente com os dados reais sem publicar.
+- [ ] Enriquecimento opcional com gêneros via API do Spotify (só se não exigir conta nova; senão registrar como ideia).
+
+## Melhorias futuras
+
+- Comparar a retrospectiva própria com os Wrapped oficiais de cada ano.
+- Playlist automática das "músicas que voltaram".
