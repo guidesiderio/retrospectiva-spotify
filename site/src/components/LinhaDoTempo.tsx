@@ -20,6 +20,7 @@ interface Props {
 export function LinhaDoTempo({ analises, ano, aoEscolherAno }: Props) {
   const dica = useDica()
   const serie = useMemo(() => serieMensal(analises.horas_por_mes), [analises.horas_por_mes])
+  if (serie.length === 0) return <p className="nota">Sem dados mensais neste arquivo.</p>
   const maximo = Math.max(...serie.map((s) => s.horas))
   const topo = topoRedondo(maximo)
   const pico = serie.reduce((a, b) => (b.horas > a.horas ? b : a), serie[0])
@@ -72,6 +73,7 @@ export function LinhaDoTempo({ analises, ano, aoEscolherAno }: Props) {
             key={a.ano}
             style={{ gridColumn: `span ${a.meses}` }}
             className={a.ano === ano ? 'ativo' : ''}
+            aria-pressed={a.ano === ano}
             onClick={() => aoEscolherAno(a.ano)}
             aria-label={`Ver o ano de ${a.ano}`}
           >

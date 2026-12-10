@@ -20,11 +20,18 @@ export function Cartoes({ ret, anos, anoInicial }: { ret: Retrospectiva; anos: n
   }, [dados])
 
   const gerarBlob = () =>
-    new Promise<Blob | null>((resolve) => canvas.current?.toBlob(resolve, 'image/png') ?? resolve(null))
+    new Promise<Blob | null>((resolve) => {
+      const c = canvas.current
+      if (!c) return resolve(null)
+      c.toBlob(resolve, 'image/png')
+    })
 
   async function baixar() {
     const blob = await gerarBlob()
-    if (!blob) return
+    if (!blob) {
+      setAviso('Não consegui gerar a imagem neste navegador.')
+      return
+    }
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -42,8 +49,12 @@ export function Cartoes({ ret, anos, anoInicial }: { ret: Retrospectiva; anos: n
       try {
         await navigator.share({ files: [arquivo], title: `Retrospectiva ${dados.titulo}` })
         setAviso('')
-      } catch {
-        // o usuário fechou a janela de compartilhar
+      } catch (e) {
+        // AbortError = o usuário fechou a janela; qualquer outro erro vira download.
+        if ((e as DOMException).name !== 'AbortError') {
+          await baixar()
+          setAviso('Não deu para compartilhar daqui; o cartão foi baixado.')
+        }
       }
     } else {
       await baixar()

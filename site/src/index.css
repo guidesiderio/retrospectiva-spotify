@@ -1398,3 +1398,7 @@ details.ver-tabela[open] summary {
     display: none;
   }
 }
+
+h1:focus {
+  outline: none;
+}

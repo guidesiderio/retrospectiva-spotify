@@ -47,7 +47,10 @@ export function AbrirArquivo({ aoAbrir }: { aoAbrir: (r: Retrospectiva) => void 
         type="file"
         accept="application/json,.json"
         hidden
-        onChange={(e) => void ler(e.target.files?.[0])}
+        onChange={(e) => {
+          void ler(e.target.files?.[0])
+          e.target.value = ''
+        }}
       />
       {erro && (
         <p className="erro" role="alert">

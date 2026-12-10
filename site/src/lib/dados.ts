@@ -32,8 +32,12 @@ export function validarRetrospectiva(bruto: unknown): Retrospectiva {
   if (faltando.length > 0) {
     throw new Error(`Faltam análises no arquivo: ${faltando.join(', ')}.`)
   }
-  if ((analises.resumo_geral as unknown[]).length === 0) {
+  const geral = (analises.resumo_geral as Record<string, unknown>[])[0]
+  if (!geral || typeof geral.primeiro_dia !== 'string' || typeof geral.ultimo_dia !== 'string') {
     throw new Error('O arquivo não tem nenhuma escuta.')
+  }
+  if ((analises.resumo_por_ano as unknown[]).length === 0) {
+    throw new Error('O arquivo não tem nenhum ano com escutas.')
   }
   // Análises opcionais ausentes viram listas vazias, para o site não quebrar com versões antigas.
   const chaves: (keyof Analises)[] = [
@@ -54,7 +58,14 @@ export function validarRetrospectiva(bruto: unknown): Retrospectiva {
   const completas = Object.fromEntries(
     chaves.map((k) => [k, Array.isArray(analises[k]) ? analises[k] : []]),
   ) as unknown as Analises
-  return { meta: obj.meta as Retrospectiva['meta'], analises: completas }
+  const m = obj.meta as Record<string, unknown>
+  const meta: Retrospectiva['meta'] = {
+    versao: typeof m.versao === 'string' ? m.versao : '?',
+    gerado_em: typeof m.gerado_em === 'string' ? m.gerado_em : '',
+    fuso: typeof m.fuso === 'string' ? m.fuso : 'America/Fortaleza',
+    demonstracao: m.demonstracao === true,
+  }
+  return { meta, analises: completas }
 }
 
 // ---------- formatação ----------
@@ -159,9 +170,9 @@ export function matrizCalor(
   return { matriz, maximo, total }
 }
 
-/** O pico do mapa de calor: dia e hora com mais minutos. */
+/** O pico do mapa de calor: dia e hora com mais minutos (dia = -1 se não houver escuta). */
 export function picoCalor(matriz: number[][]): { dia: number; hora: number; minutos: number } {
-  let pico = { dia: 0, hora: 0, minutos: -1 }
+  let pico = { dia: -1, hora: -1, minutos: 0 }
   matriz.forEach((linha, dia) =>
     linha.forEach((minutos, hora) => {
       if (minutos > pico.minutos) pico = { dia, hora, minutos }
@@ -342,10 +353,17 @@ export function quebrarLinhas(
     }
   }
   if (atual) linhas.push(atual)
-  if (linhas.length <= maxLinhas) return linhas
-  const cortadas = linhas.slice(0, maxLinhas)
-  let ultima = cortadas[maxLinhas - 1]
-  while (ultima.length > 1 && medir(`${ultima}…`) > largura) ultima = ultima.slice(0, -1).trimEnd()
-  cortadas[maxLinhas - 1] = `${ultima}…`
+  const cortar = (s: string) => {
+    let r = s
+    while (r.length > 1 && medir(`${r}…`) > largura) r = r.slice(0, -1).trimEnd()
+    return `${r}…`
+  }
+  // Uma palavra sozinha mais larga que a linha (ex.: título sem espaços) é cortada por caractere.
+  const ajustadas = linhas.map((l) => (medir(l) > largura ? cortar(l) : l))
+  if (ajustadas.length <= maxLinhas) return ajustadas
+  const cortadas = ajustadas.slice(0, maxLinhas)
+  const ultima = cortadas[maxLinhas - 1]
+  cortadas[maxLinhas - 1] = ultima.endsWith('…') ? ultima : cortar(ultima)
   return cortadas
 }
+

@@ -45,7 +45,10 @@ export function AnoAAno({ analises, anos, ano, aoEscolherAno }: Props) {
   return (
     <>
       <SeletorAnos anos={anos} ano={ano} aoEscolherAno={aoEscolherAno} />
-      <article className="capitulo" key={ano} aria-live="polite">
+      <p className="sr-only" aria-live="polite">
+        Mostrando {ano}.
+      </p>
+      <article className="capitulo" key={ano}>
         <div className="capitulo-abertura">
           <div className="capitulo-ano" aria-hidden="true">
             {ano}

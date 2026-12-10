@@ -118,6 +118,9 @@ function ListaPulo({ itens, classe }: { itens: PuloArtista[]; classe: string }) 
 
 export function Pulos({ linhas }: { linhas: PuloArtista[] }) {
   const { mais, menos } = useMemo(() => extremosPulo(linhas, 100, 6), [linhas])
+  if (mais.length + menos.length === 0) {
+    return <p className="nota">Nenhum artista com 100 reproduções ou mais para comparar.</p>
+  }
   return (
     <div className="grade-2">
       <div className="bloco">
@@ -125,7 +128,11 @@ export function Pulos({ linhas }: { linhas: PuloArtista[] }) {
           <span>Mais pulados</span>
           <span>% das reproduções</span>
         </h3>
-        <ListaPulo itens={mais} classe="mais" />
+        {mais.length > 0 ? (
+          <ListaPulo itens={mais} classe="mais" />
+        ) : (
+          <p className="nota">Poucos artistas para separar os dois grupos.</p>
+        )}
       </div>
       <div className="bloco">
         <h3>

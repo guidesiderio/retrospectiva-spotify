@@ -19,7 +19,7 @@ export function Capa({ ret }: { ret: Retrospectiva }) {
             <span>{g.anos} anos</span>
             <span>{ret.meta.demonstracao ? 'dados de exemplo' : 'histórico estendido'}</span>
           </div>
-          <h1>
+          <h1 id="titulo-capa" tabIndex={-1}>
             <span className="numero">{fmtInteiro(Math.round(g.horas))}</span>
             horas <span className="contorno">de</span> escuta
           </h1>

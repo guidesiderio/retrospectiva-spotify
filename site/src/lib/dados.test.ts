@@ -63,12 +63,26 @@ describe('validarRetrospectiva', () => {
     )
   })
 
-  it('preenche análises opcionais ausentes com lista vazia', () => {
+  it('preenche análises opcionais e meta ausentes', () => {
     const a = analisesVazias() as unknown as Record<string, unknown>
-    a.resumo_geral = [{ horas: 1 }]
+    a.resumo_geral = [{ horas: 1, primeiro_dia: '2020-01-01', ultimo_dia: '2020-12-31' }]
+    a.resumo_por_ano = [{ ano: 2020 }]
     delete a.podcasts
-    const r = validarRetrospectiva({ meta: { demonstracao: false }, analises: a })
+    const r = validarRetrospectiva({ meta: {}, analises: a })
     expect(r.analises.podcasts).toEqual([])
+    expect(r.meta).toEqual({
+      versao: '?',
+      gerado_em: '',
+      fuso: 'America/Fortaleza',
+      demonstracao: false,
+    })
+  })
+
+  it('recusa arquivo sem escutas ou sem anos', () => {
+    const a = analisesVazias() as unknown as Record<string, unknown>
+    expect(() => validarRetrospectiva({ meta: {}, analises: a })).toThrow(/nenhuma escuta/)
+    a.resumo_geral = [{ primeiro_dia: '2020-01-01', ultimo_dia: '2020-12-31' }]
+    expect(() => validarRetrospectiva({ meta: {}, analises: a })).toThrow(/nenhum ano/)
   })
 })
 
@@ -116,6 +130,11 @@ describe('mapa de calor', () => {
     expect(maximo).toBe(90)
     expect(total).toBe(120)
     expect(picoCalor(matriz)).toEqual({ dia: 6, hora: 23, minutos: 90 })
+  })
+
+  it('sem escuta não há pico', () => {
+    const { matriz } = matrizCalor(celulas, 1999)
+    expect(picoCalor(matriz).dia).toBe(-1)
   })
 
   it('filtra por ano', () => {
@@ -214,5 +233,12 @@ describe('textos', () => {
     const cortado = quebrarLinhas('aaaa bbbb cccc dddd', 4, medir, 2)
     expect(cortado).toEqual(['aaaa', 'bbb…'])
     expect(medir(cortado[1])).toBeLessThanOrEqual(4)
+  })
+
+  it('corta por caractere uma palavra sozinha mais larga que a linha', () => {
+    const medir = (s: string) => s.length
+    const linhas = quebrarLinhas('残酷な天使のテーゼ', 5, medir, 1)
+    expect(linhas).toEqual(['残酷な天…'])
+    expect(quebrarLinhas('ok supercalifragilístico', 6, medir, 2)).toEqual(['ok', 'super…'])
   })
 })

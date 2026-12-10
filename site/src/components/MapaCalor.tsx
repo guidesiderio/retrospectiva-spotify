@@ -20,7 +20,15 @@ function periodo(hora: number): string {
   return 'à noite'
 }
 
-export function MapaCalor({ celulas, ano }: { celulas: CelulaCalor[]; ano: number }) {
+export function MapaCalor({
+  celulas,
+  ano,
+  fuso,
+}: {
+  celulas: CelulaCalor[]
+  ano: number
+  fuso: string
+}) {
   const dica = useDica()
   const [vidaInteira, setVidaInteira] = useState(false)
   const alvo = vidaInteira ? null : ano
@@ -41,13 +49,15 @@ export function MapaCalor({ celulas, ano }: { celulas: CelulaCalor[]; ano: numbe
             Vida inteira
           </button>
         </div>
-        <span className="nota">Hora em que cada reprodução começou, no fuso de Teresina.</span>
+        <span className="nota">Hora em que cada reprodução começou, no fuso {fuso}.</span>
       </div>
       <div className="calor-rolagem">
         <div
           className="calor"
           role="img"
-          aria-label={`Minutos ouvidos por dia da semana e hora ${rotuloAlvo}. Pico: ${DIAS_SEMANA_LONGOS[pico.dia]} às ${pico.hora} h.`}
+          aria-label={`Minutos ouvidos por dia da semana e hora ${rotuloAlvo}.${
+            pico.dia >= 0 ? ` Pico: ${DIAS_SEMANA_LONGOS[pico.dia]} às ${pico.hora} h.` : ''
+          } A tabela completa está logo abaixo.`}
         >
           <span />
           {HORAS.map((h) => (
@@ -66,7 +76,36 @@ export function MapaCalor({ celulas, ano }: { celulas: CelulaCalor[]; ano: numbe
         <span>mais</span>
         <span style={{ marginLeft: 12 }}>□ contorno = pico</span>
       </div>
-      {total > 0 && (
+      <details className="ver-tabela">
+        <summary>Ver tabela do mapa (minutos)</summary>
+        <div className="tabela-rolagem">
+          <table className="tabela">
+            <thead>
+              <tr>
+                <th>Hora</th>
+                {DIAS_SEMANA.map((d) => (
+                  <th key={d} className="num">
+                    {d}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {HORAS.map((h) => (
+                <tr key={h}>
+                  <td>{h} h</td>
+                  {matriz.map((linha, d) => (
+                    <td key={DIAS_SEMANA[d]} className="num">
+                      {Math.round(linha[h])}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      {total > 0 && pico.dia >= 0 && (
         <p className="destaque-texto">
           O horário nobre {rotuloAlvo} foi <b>{DIAS_SEMANA_LONGOS[pico.dia]}</b>, às{' '}
           <b>{pico.hora} h</b> ({periodo(pico.hora)}). O fim de semana levou{' '}

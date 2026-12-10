@@ -17,6 +17,7 @@ import {
 } from './components/LadoB'
 import { LinhaDoTempo } from './components/LinhaDoTempo'
 import { MapaCalor } from './components/MapaCalor'
+import { Protecao } from './components/Protecao'
 import { BotaoTema } from './components/Tema'
 import { anosDisponiveis, fmtData, fmtHoras, fmtInteiro, validarRetrospectiva } from './lib/dados'
 import type { Retrospectiva } from './lib/tipos'
@@ -24,8 +25,14 @@ import type { Retrospectiva } from './lib/tipos'
 const URL_DADOS = `${import.meta.env.BASE_URL}dados/retrospectiva.json`
 
 export default function App() {
-  const [ret, setRet] = useState<Retrospectiva | null>(null)
+  const [ret, setRetBruto] = useState<Retrospectiva | null>(null)
+  const [aberturas, setAberturas] = useState(0)
   const [erro, setErro] = useState('')
+  // Cada arquivo aberto remonta o encarte do zero (ano e cartão escolhidos voltam ao padrão).
+  const setRet = (r: Retrospectiva) => {
+    setRetBruto(r)
+    setAberturas((n) => n + 1)
+  }
 
   useEffect(() => {
     fetch(URL_DADOS)
@@ -33,7 +40,7 @@ export default function App() {
         if (!r.ok) throw new Error(`Não achei ${URL_DADOS} (HTTP ${r.status}).`)
         return r.json()
       })
-      .then((j) => setRet(validarRetrospectiva(j)))
+      .then((j) => setRetBruto(validarRetrospectiva(j)))
       .catch((e: Error) => setErro(e.message))
   }, [])
 
@@ -60,15 +67,30 @@ export default function App() {
   }
   return (
     <ProvedorDica>
-      <Encarte ret={ret} aoAbrir={setRet} key={ret.meta.gerado_em} />
+      <Protecao aoReiniciar={() => window.location.reload()}>
+        <Encarte ret={ret} aoAbrir={setRet} key={aberturas} focarCapa={aberturas > 0} />
+      </Protecao>
     </ProvedorDica>
   )
 }
 
-function Encarte({ ret, aoAbrir }: { ret: Retrospectiva; aoAbrir: (r: Retrospectiva) => void }) {
+function Encarte({
+  ret,
+  aoAbrir,
+  focarCapa,
+}: {
+  ret: Retrospectiva
+  aoAbrir: (r: Retrospectiva) => void
+  focarCapa: boolean
+}) {
+  // Depois de abrir um arquivo o encarte é remontado; o foco vai para o título da capa.
+  useEffect(() => {
+    if (focarCapa) document.getElementById('titulo-capa')?.focus()
+  }, [focarCapa])
   const a = ret.analises
   const anos = useMemo(() => anosDisponiveis(a), [a])
-  const [ano, setAno] = useState(anos.at(-1) ?? 0)
+  const [anoEscolhido, setAno] = useState(anos.at(-1) ?? 0)
+  const ano = anos.includes(anoEscolhido) ? anoEscolhido : (anos.at(-1) ?? 0)
   const g = a.resumo_geral[0]
 
   return (
@@ -130,7 +152,7 @@ function Encarte({ ret, aoAbrir }: { ret: Retrospectiva; aoAbrir: (r: Retrospect
           titulo="Quando você ouve"
           sub="Cada quadrado é uma hora de um dia da semana; quanto mais laranja, mais minutos."
         >
-          <MapaCalor celulas={a.mapa_calor} ano={ano} />
+          <MapaCalor celulas={a.mapa_calor} ano={ano} fuso={ret.meta.fuso} />
         </Faixa>
 
         <Faixa
@@ -261,7 +283,9 @@ function Encarte({ ret, aoAbrir }: { ret: Retrospectiva; aoAbrir: (r: Retrospect
             <h2>Este arquivo</h2>
             <p>
               {fmtInteiro(g.escutas)} escutas de {fmtData(g.primeiro_dia)} a {fmtData(g.ultimo_dia)}.
-              Gerado em {fmtData(ret.meta.gerado_em)} pela versão {ret.meta.versao}.
+              {ret.meta.gerado_em
+                ? `Gerado em ${fmtData(ret.meta.gerado_em)} pela versão ${ret.meta.versao}.`
+                : `Versão ${ret.meta.versao}.`}
               {ret.meta.demonstracao && ' Dados sintéticos de demonstração.'}
             </p>
           </div>
