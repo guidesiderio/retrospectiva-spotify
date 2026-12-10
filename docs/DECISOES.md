@@ -66,7 +66,11 @@ Formato: data, decisão, motivo, alternativas consideradas.
   acento e caixa, com nota de busca ≥ 80; guardam-se até 3 gêneros, do mais votado para o menos;
   as análises usam só o primeiro (gênero principal), para não contar horas em dobro. Artistas não
   encontrados ficam no cache com lista vazia. O JSON informa a `cobertura` (parte das horas com
-  gênero conhecido) de cada ano.
+  gênero conhecido) de cada ano na análise `cobertura_generos`, que inclui os anos sem nenhum
+  gênero conhecido; no site, a parte sem gênero aparece tracejada em cada barra (sem isso, um ano
+  com 5% de cobertura pareceria "100% indie").
+- **Erros:** um 4xx de um artista fica gravado no cache (`erro`) e a fila segue; falha de rede usa
+  a mesma espera crescente do 503; Ctrl+C sai com código 130 e o cache salvo.
 - **Limite de taxa:** intervalo de 1,1 s entre requisições e, em 503/429, nova tentativa com o
   `Retry-After` do servidor ou espera de 2, 4, 8 e 16 s. Por padrão só os 200 artistas mais
   ouvidos são consultados (cerca de 8 minutos na primeira vez).

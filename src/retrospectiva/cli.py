@@ -122,9 +122,10 @@ def generos(args: argparse.Namespace) -> dict:
     ja = ler_cache(args.cache)["artistas"]
     novos = [a for a in artistas if a not in ja]
     minutos = len(novos) * 2 * INTERVALO_S / 60
+    tempo = f"cerca de {minutos:.0f} min" if minutos >= 1 else "menos de 1 min"
     print(
         f"{len(artistas)} artistas mais ouvidos; {len(novos)} ainda fora do cache "
-        f"(cerca de {minutos:.0f} min, 1 requisição por segundo ao MusicBrainz)."
+        f"({tempo}, 1 requisição por segundo ao MusicBrainz)."
     )
     print("Só o nome de cada artista é enviado. Ctrl+C interrompe sem perder o que já veio.")
 
@@ -243,6 +244,9 @@ def main(argv: list[str] | None = None) -> int:
     ) as erro:
         print(f"Erro: {erro}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print("\nInterrompido. O que já tinha sido feito foi salvo.", file=sys.stderr)
+        return 130
     return 0
 
 

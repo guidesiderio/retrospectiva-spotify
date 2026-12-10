@@ -32,6 +32,7 @@ ANALISES = [
     "descobertas",
     "generos_por_ano",
     "generos_geral",
+    "cobertura_generos",
 ]
 
 

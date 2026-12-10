@@ -132,6 +132,7 @@ def test_descobertas_e_primeira_vez(con_manual):
 def test_generos_sem_cache_ficam_vazios(con_manual):
     assert rodar(con_manual, "generos_por_ano") == []
     assert rodar(con_manual, "generos_geral") == []
+    assert rodar(con_manual, "cobertura_generos") == []
 
 
 def test_generos_com_cobertura_parcial(con_manual):
@@ -146,6 +147,10 @@ def test_generos_com_cobertura_parcial(con_manual):
     assert geral["genero"] == "forró" and geral["artista_principal"] == "Beto"
     assert geral["artistas"] == 1 and geral["participacao"] == 1.0
     assert (geral["primeiro_ano"], geral["ultimo_ano"]) == (2019, 2019)
+    # 2021 só tem Ana (sem gênero): some do gráfico, mas entra na cobertura com 0.
+    cobertura = {c["ano"]: c for c in rodar(con_manual, "cobertura_generos")}
+    assert cobertura[2021]["cobertura"] == 0 and cobertura[2021]["horas_com_genero"] == 0
+    assert cobertura[2019]["cobertura"] == por_ano[0]["cobertura"]
 
 
 def test_podcasts(con_manual):

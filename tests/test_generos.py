@@ -176,3 +176,46 @@ def test_buscar_http_espera_e_tenta_de_novo_em_503(monkeypatch):
     esperas = []
     assert generos.buscar_http("https://x", dormir=esperas.append) == {"ok": True}
     assert esperas == [3.0, 4.0]
+
+
+def test_erro_4xx_de_um_artista_nao_trava_a_fila(tmp_path):
+    import urllib.error
+
+    def busca(url: str) -> dict:
+        if "Ruim" in url:
+            raise urllib.error.HTTPError(url, 400, "ruim", {}, None)
+        return {"artists": []}
+
+    cache = enriquecer(["Ruim", "Bom"], tmp_path / "g.json", ClienteMusicBrainz(busca, 0))
+    assert cache["artistas"]["Ruim"]["erro"] == 400
+    assert cache["artistas"]["Bom"]["generos"] == []
+
+
+def test_cache_com_entrada_malformada(tmp_path):
+    caminho = tmp_path / "generos.json"
+    caminho.write_text('{"fonte": "musicbrainz", "artistas": {"A": {"generos": "pop"}}}', "utf-8")
+    with pytest.raises(ValueError, match="'A'"):
+        ler_cache(caminho)
+    caminho.write_text("{quebrado", "utf-8")
+    with pytest.raises(ValueError, match="JSON"):
+        ler_cache(caminho)
+
+
+def test_buscar_http_tenta_de_novo_em_falha_de_rede(monkeypatch):
+    import io
+    import urllib.error
+
+    from retrospectiva import generos
+
+    respostas = [urllib.error.URLError("sem rede"), io.BytesIO(b"{}")]
+
+    def urlopen_falso(pedido, timeout):
+        r = respostas.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+    monkeypatch.setattr(generos.urllib.request, "urlopen", urlopen_falso)
+    esperas = []
+    assert generos.buscar_http("https://x", dormir=esperas.append) == {}
+    assert esperas == [2.0]

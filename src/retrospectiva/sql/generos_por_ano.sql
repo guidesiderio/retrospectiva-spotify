@@ -22,6 +22,6 @@ SELECT
     round(t.conhecido_ms / t.total_ms, 3) AS cobertura
 FROM base b
 JOIN totais t USING (ano)
-WHERE b.genero IS NOT NULL
+WHERE b.genero IS NOT NULL AND t.conhecido_ms > 0
 GROUP BY b.ano, b.genero, t.conhecido_ms, t.total_ms
 ORDER BY b.ano, horas DESC, b.genero;

@@ -93,6 +93,12 @@ def buscar_http(url: str, dormir: Callable[[float], None] = time.sleep) -> dict:
                 dormir(_espera_503(erro, tentativa))
                 continue
             raise
+        except (urllib.error.URLError, TimeoutError):
+            # Soluço de rede: mesma espera crescente do 503.
+            if tentativa < TENTATIVAS - 1:
+                dormir(2.0 * 2**tentativa)
+                continue
+            raise
     return {}
 
 
@@ -162,9 +168,19 @@ class ClienteMusicBrainz:
 def ler_cache(caminho: Path) -> dict:
     if not caminho.exists():
         return {"fonte": "musicbrainz", "artistas": {}}
-    dados = json.loads(caminho.read_text("utf-8"))
+    try:
+        dados = json.loads(caminho.read_text("utf-8"))
+    except json.JSONDecodeError as erro:
+        raise ValueError(f"{caminho} não é um JSON válido: {erro}") from erro
     if not isinstance(dados, dict) or not isinstance(dados.get("artistas"), dict):
         raise ValueError(f"{caminho} não é um cache de gêneros válido.")
+    for artista, info in dados["artistas"].items():
+        generos = info.get("generos") if isinstance(info, dict) else None
+        if not isinstance(generos, list) or not all(isinstance(g, str) for g in generos):
+            raise ValueError(
+                f'{caminho}: a entrada de {artista!r} precisa ter "generos" como lista de '
+                "textos; corrija ou apague essa entrada."
+            )
     return dados
 
 
@@ -204,13 +220,17 @@ def enriquecer(
     faltando = [a for a in dict.fromkeys(artistas) if a not in cache["artistas"]]
     try:
         for i, artista in enumerate(faltando, start=1):
-            mbid = cliente.achar_artista(artista)
-            generos = cliente.generos(mbid) if mbid else []
-            cache["artistas"][artista] = {
-                "mbid": mbid,
-                "generos": generos,
-                "consultado_em": hoje.isoformat(),
-            }
+            entrada: dict = {"mbid": None, "generos": [], "consultado_em": hoje.isoformat()}
+            try:
+                entrada["mbid"] = cliente.achar_artista(artista)
+                if entrada["mbid"]:
+                    entrada["generos"] = cliente.generos(entrada["mbid"])
+            except urllib.error.HTTPError as erro:
+                # 4xx de um nome específico (ex.: 400) não pode travar a fila para sempre.
+                if not 400 <= erro.code < 500 or erro.code == 429:
+                    raise
+                entrada["erro"] = erro.code
+            cache["artistas"][artista] = entrada
             if progresso:
                 progresso(i, len(faltando), artista)
             if i % 10 == 0:
