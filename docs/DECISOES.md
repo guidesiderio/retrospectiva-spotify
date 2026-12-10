@@ -49,3 +49,28 @@ Formato: data, decisão, motivo, alternativas consideradas.
 
 - **Decisão:** o site aceita arrastar ou escolher um `retrospectiva.json`; o arquivo é lido com `File.text()` e nunca é enviado.
 - **Motivo:** permite ver a retrospectiva real usando o site publicado com dados de exemplo, sem subir dado pessoal para lugar nenhum.
+
+## 2026-12-10 — Gêneros pelo MusicBrainz, não pela API do Spotify
+
+- **Decisão:** o enriquecimento com gêneros usa a API aberta do MusicBrainz (`/ws/2/artist`
+  para achar o MBID pelo nome e `/ws/2/artist/<mbid>?inc=genres` para os gêneros votados),
+  com cache em `data/generos.json`. Comando separado (`retrospectiva generos`), porque é o único
+  passo que usa a rede.
+- **Motivo:** desde fevereiro de 2026 a API do Spotify em modo de desenvolvimento exige criar um
+  app no painel de desenvolvedor com conta Premium (o plano proíbe conta ou cadastro novo), e o
+  campo `genres` dos artistas vem cada vez mais vazio. O MusicBrainz não pede cadastro, só um
+  User-Agent identificável e 1 requisição por segundo.
+- **Privacidade:** só o nome do artista sai do computador. O User-Agent é genérico
+  (`spotify-history-genres/0.1`); quem quiser põe um contato em `MUSICBRAINZ_CONTATO`.
+- **Regras:** o artista só é aceito se o nome (ou um apelido) bater exatamente, sem diferença de
+  acento e caixa, com nota de busca ≥ 80; guardam-se até 3 gêneros, do mais votado para o menos;
+  as análises usam só o primeiro (gênero principal), para não contar horas em dobro. Artistas não
+  encontrados ficam no cache com lista vazia. O JSON informa a `cobertura` (parte das horas com
+  gênero conhecido) de cada ano.
+- **Limite de taxa:** intervalo de 1,1 s entre requisições e, em 503/429, nova tentativa com o
+  `Retry-After` do servidor ou espera de 2, 4, 8 e 16 s. Por padrão só os 200 artistas mais
+  ouvidos são consultados (cerca de 8 minutos na primeira vez).
+- **Demonstração:** `retrospectiva demo` grava um cache com os gêneros que o gerador sintético
+  atribuiu (`fonte: sintetico`) em `data/exemplo/generos.json`.
+- **Alternativas:** API do Spotify (precisa de app com Premium); Last.fm (precisa de chave de
+  API, ou seja, cadastro); Discogs (gêneros só por lançamento, precisa de token para busca).

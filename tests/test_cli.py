@@ -1,8 +1,19 @@
 import json
 import zipfile
 
+import pytest
+
+from retrospectiva import generos as modulo_generos
 from retrospectiva.analises import ANALISES
 from retrospectiva.cli import eh_sintetico, main
+from retrospectiva.generos import cache_sintetico, gravar_cache
+from retrospectiva.sintetico import generos_sinteticos
+
+
+@pytest.fixture(autouse=True)
+def pasta_isolada(tmp_path, monkeypatch):
+    """Caminhos padrão (data/, saida/) relativos à pasta do teste, nunca à do projeto."""
+    monkeypatch.chdir(tmp_path)
 
 
 def test_sintetico_e_gerar(tmp_path, capsys):
@@ -67,3 +78,46 @@ def test_privado_monta_site_com_json_real(tmp_path, zip_sintetico, capsys):
     # o dist original continua com a demonstração
     assert json.loads((dist / "dados" / "retrospectiva.json").read_text("utf-8")) == {"demo": True}
     assert "Site privado montado" in capsys.readouterr().out
+
+
+def test_gerar_com_cache_de_generos(tmp_path, zip_sintetico):
+    cache = tmp_path / "generos.json"
+    gravar_cache(cache, cache_sintetico(generos_sinteticos(7)))
+    saida = tmp_path / "com.json"
+    args = ["gerar", "--entrada", str(zip_sintetico), "--saida", str(saida), "--sem-parquet"]
+    assert main([*args, "--generos", str(cache)]) == 0
+    doc = json.loads(saida.read_text("utf-8"))
+    assert doc["meta"]["generos"]["fonte"] == "sintetico"
+    assert doc["analises"]["generos_por_ano"] and doc["analises"]["generos_geral"]
+
+    # Sem --generos, usa data/generos.json se existir; --sem-generos desliga.
+    assert main(args) == 0
+    assert json.loads(saida.read_text("utf-8"))["meta"]["generos"] is None
+    gravar_cache(tmp_path / "data" / "generos.json", cache_sintetico(generos_sinteticos(7)))
+    assert main(args) == 0
+    assert json.loads(saida.read_text("utf-8"))["analises"]["generos_geral"]
+    assert main([*args, "--sem-generos"]) == 0
+    assert json.loads(saida.read_text("utf-8"))["analises"]["generos_geral"] == []
+
+
+def test_gerar_com_cache_inexistente(tmp_path, zip_sintetico, capsys):
+    args = ["gerar", "--entrada", str(zip_sintetico), "--sem-parquet", "--generos", "nada.json"]
+    assert main(args) == 1
+    assert "gêneros" in capsys.readouterr().err
+
+
+def test_comando_generos_consulta_so_os_mais_ouvidos(tmp_path, zip_sintetico, monkeypatch, capsys):
+    pedidos = []
+
+    def falso(url):
+        pedidos.append(url)
+        return {"artists": []}
+
+    monkeypatch.setattr(modulo_generos, "buscar_http", falso)
+    monkeypatch.setattr(modulo_generos, "INTERVALO_S", 0)
+    cache = tmp_path / "g.json"
+    args = ["generos", "--entrada", str(zip_sintetico), "--cache", str(cache), "--limite", "3"]
+    assert main(args) == 0
+    dados = json.loads(cache.read_text("utf-8"))
+    assert len(dados["artistas"]) == 3 and len(pedidos) == 3
+    assert "Gêneros encontrados para 0 de 3" in capsys.readouterr().out

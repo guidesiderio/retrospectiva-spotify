@@ -3,8 +3,9 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from retrospectiva.analises import ANALISES, preparar, rodar, rodar_todas
+from retrospectiva.analises import ANALISES, preparar, registrar_generos, rodar, rodar_todas
 from retrospectiva.ingestao import carregar
+from retrospectiva.sintetico import generos_sinteticos
 
 
 def _musica(fim: datetime, faixa: str, artista: str, ms: int = 180_000, **extra) -> dict:
@@ -128,6 +129,25 @@ def test_descobertas_e_primeira_vez(con_manual):
     assert primeira["Ana"]["primeira_escuta"] == "2019-03-04T11:57:00"
 
 
+def test_generos_sem_cache_ficam_vazios(con_manual):
+    assert rodar(con_manual, "generos_por_ano") == []
+    assert rodar(con_manual, "generos_geral") == []
+
+
+def test_generos_com_cobertura_parcial(con_manual):
+    registrar_generos(con_manual, {"Beto": "forró", "Zé": "rap"})  # Ana fica sem gênero
+    por_ano = rodar(con_manual, "generos_por_ano")
+    # Beto só toca em 2019; em 2021 só Ana (sem gênero), então o ano não aparece.
+    assert [(g["ano"], g["genero"], g["participacao"]) for g in por_ano] == [(2019, "forró", 1.0)]
+    # 2019: Beto tem 3 min + 10 s + 3 min + 1 h; Ana tem 9 min.
+    beto = 3 * 60 + 10 + 3 * 60 + 3600
+    assert por_ano[0]["cobertura"] == pytest.approx(round(beto / (beto + 9 * 60), 3))
+    (geral,) = rodar(con_manual, "generos_geral")
+    assert geral["genero"] == "forró" and geral["artista_principal"] == "Beto"
+    assert geral["artistas"] == 1 and geral["participacao"] == 1.0
+    assert (geral["primeiro_ano"], geral["ultimo_ano"]) == (2019, 2019)
+
+
 def test_podcasts(con_manual):
     (p,) = rodar(con_manual, "podcasts")
     assert p["podcast"] == "Café com Código" and p["horas"] == 0.5
@@ -138,7 +158,8 @@ def test_podcasts(con_manual):
 
 @pytest.fixture(scope="module")
 def resultado_sintetico(zip_sintetico):
-    return rodar_todas(carregar(zip_sintetico))
+    # conftest gera o histórico com seed=7
+    return rodar_todas(carregar(zip_sintetico), generos_sinteticos(7))
 
 
 def test_todas_as_analises_tem_resultado(resultado_sintetico):
@@ -161,3 +182,10 @@ def test_coerencia_sintetica(resultado_sintetico):
     for ano in {p["ano"] for p in r["plataformas"]}:
         soma = sum(p["participacao"] for p in r["plataformas"] if p["ano"] == ano)
         assert soma == pytest.approx(1, abs=0.01)
+    # Gêneros sintéticos cobrem todos os artistas.
+    assert all(g["cobertura"] == 1.0 for g in r["generos_por_ano"])
+    for ano in {g["ano"] for g in r["generos_por_ano"]}:
+        soma = sum(g["participacao"] for g in r["generos_por_ano"] if g["ano"] == ano)
+        assert soma == pytest.approx(1, abs=0.01)
+    lo_fi_2020 = {g["genero"]: g["participacao"] for g in r["generos_por_ano"] if g["ano"] == 2020}
+    assert max(lo_fi_2020, key=lo_fi_2020.get) in {"lo-fi", "indie"}

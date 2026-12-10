@@ -30,6 +30,8 @@ ANALISES = [
     "podcasts",
     "estacoes",
     "descobertas",
+    "generos_por_ano",
+    "generos_geral",
 ]
 
 
@@ -49,9 +51,23 @@ def _valor_json(valor):
     return valor
 
 
-def preparar(con: duckdb.DuckDBPyConnection) -> None:
+def registrar_generos(con: duckdb.DuckDBPyConnection, generos: dict[str, str] | None) -> None:
+    """Cria `generos_artista(artista, genero)`; sem cache, a tabela fica vazia."""
+    con.execute(
+        "CREATE OR REPLACE TEMP TABLE generos_artista (artista VARCHAR PRIMARY KEY, genero VARCHAR)"
+    )
+    if generos:
+        artistas, nomes = zip(*sorted(generos.items()), strict=True)
+        con.execute(
+            "INSERT INTO generos_artista SELECT unnest($1::VARCHAR[]), unnest($2::VARCHAR[])",
+            [list(artistas), list(nomes)],
+        )
+
+
+def preparar(con: duckdb.DuckDBPyConnection, generos: dict[str, str] | None = None) -> None:
     for nome in PREPARACAO:
         con.execute(ler_sql(nome))
+    registrar_generos(con, generos)
 
 
 def rodar(con: duckdb.DuckDBPyConnection, nome: str) -> list[dict]:
@@ -63,6 +79,9 @@ def rodar(con: duckdb.DuckDBPyConnection, nome: str) -> list[dict]:
     ]
 
 
-def rodar_todas(con: duckdb.DuckDBPyConnection) -> dict[str, list[dict]]:
-    preparar(con)
+def rodar_todas(
+    con: duckdb.DuckDBPyConnection, generos: dict[str, str] | None = None
+) -> dict[str, list[dict]]:
+    """Roda todas as análises; `generos` (artista → gênero) alimenta as análises de gênero."""
+    preparar(con, generos)
     return {nome: rodar(con, nome) for nome in ANALISES}

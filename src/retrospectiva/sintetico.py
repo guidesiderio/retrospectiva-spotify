@@ -628,6 +628,12 @@ def _registros_video(rng: random.Random, registros: list[dict]) -> list[dict]:
     return video
 
 
+def generos_sinteticos(seed: int = 42) -> dict[str, str]:
+    """Gênero de cada artista inventado, igual ao que `gerar_registros(seed)` usa."""
+    artistas, _ = _criar_catalogo(random.Random(seed))
+    return {a.nome: a.genero for a in artistas}
+
+
 def gerar_zip(destino: Path, seed: int = 42, alvo: int = 100_000) -> Path:
     """Gera o histórico sintético completo e grava em `destino` (zip)."""
     registros = gerar_registros(seed=seed, alvo=alvo)
