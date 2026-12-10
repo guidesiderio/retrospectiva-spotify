@@ -194,3 +194,60 @@ def test_coerencia_sintetica(resultado_sintetico):
         assert soma == pytest.approx(1, abs=0.01)
     lo_fi_2020 = {g["genero"]: g["participacao"] for g in r["generos_por_ano"] if g["ano"] == 2020}
     assert max(lo_fi_2020, key=lo_fi_2020.get) in {"lo-fi", "indie"}
+
+
+def _con(tmp_path, dados):
+    (tmp_path / "Streaming_History_Audio_2019_0.json").write_text(
+        json.dumps(dados), encoding="utf-8"
+    )
+    con = carregar(tmp_path, fuso="UTC")
+    preparar(con)
+    return con
+
+
+def test_sessao_nao_se_parte_com_reproducoes_sobrepostas(tmp_path):
+    t0 = datetime(2019, 5, 1, 10, 0)
+    con = _con(
+        tmp_path,
+        [
+            # Podcast das 10:00 às 12:00 e duas músicas tocando por cima dele.
+            _podcast(t0 + timedelta(hours=2), "Pod", 7_200_000),
+            _musica(t0 + timedelta(minutes=33), "M1", "Ana"),
+            _musica(t0 + timedelta(minutes=93), "M2", "Ana"),
+            # 12:30 em ponto (exatamente 30 min de pausa) continua a mesma sessão...
+            _musica(t0 + timedelta(hours=2, minutes=33), "M3", "Ana"),
+            # ...e 13:04 (31 min depois do fim anterior) abre outra.
+            _musica(t0 + timedelta(hours=3, minutes=7), "M4", "Ana"),
+        ],
+    )
+    (por_ano,) = rodar(con, "sessoes_por_ano")
+    assert por_ano["sessoes"] == 2
+
+
+def test_fase_continua_apesar_de_semestre_sem_escuta(tmp_path):
+    con = _con(
+        tmp_path,
+        [
+            _musica(datetime(2019, 3, 1, 12), "A1", "Ana"),
+            # Nenhuma escuta no 2º semestre de 2019.
+            _musica(datetime(2020, 3, 1, 12), "A1", "Ana"),
+            _musica(datetime(2020, 9, 1, 12), "B1", "Beto"),
+        ],
+    )
+    fases = [(f["artista"], f["semestres"]) for f in rodar(con, "fases")]
+    assert fases == [("Ana", 2), ("Beto", 1)]
+
+
+def test_artistas_e_faixas_contam_so_escutas(tmp_path):
+    con = _con(
+        tmp_path,
+        [
+            _musica(datetime(2019, 3, 1, 12), "A1", "Ana"),
+            # Pulo de 5 s de outro artista: soma nas horas, mas não conta como artista ouvido.
+            _musica(datetime(2019, 3, 1, 13), "Z1", "Zeca", ms=5_000, skipped=True),
+        ],
+    )
+    (geral,) = rodar(con, "resumo_geral")
+    (ano,) = rodar(con, "resumo_por_ano")
+    assert (geral["artistas"], geral["faixas"]) == (1, 1)
+    assert (ano["artistas"], ano["faixas"], ano["artistas_novos"]) == (1, 1, 1)

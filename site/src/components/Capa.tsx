@@ -1,10 +1,9 @@
-import { fmtData, fmtDecimal, fmtInteiro } from '../lib/dados'
+import { fmtData, fmtDecimal, fmtInteiro, fmtIntervaloAnos, plural } from '../lib/dados'
 import type { Retrospectiva } from '../lib/tipos'
 
 export function Capa({ ret }: { ret: Retrospectiva }) {
   const g = ret.analises.resumo_geral[0]
-  const anoIni = g.primeiro_dia.slice(0, 4)
-  const anoFim = g.ultimo_dia.slice(0, 4)
+  const intervalo = fmtIntervaloAnos(g.primeiro_dia, g.ultimo_dia)
   const dias = g.horas / 24
   const topo = ret.analises.top_artistas_geral[0]
 
@@ -13,10 +12,8 @@ export function Capa({ ret }: { ret: Retrospectiva }) {
       <div className="miolo">
         <div>
           <div className="capa-sobretitulo mono">
-            <span>
-              {anoIni}–{anoFim}
-            </span>
-            <span>{g.anos} anos</span>
+            <span>{intervalo}</span>
+            <span>{plural(g.anos, 'ano')}</span>
             <span>{ret.meta.demonstracao ? 'dados de exemplo' : 'histórico estendido'}</span>
           </div>
           <h1 id="titulo-capa" tabIndex={-1}>
@@ -49,7 +46,7 @@ export function Capa({ ret }: { ret: Retrospectiva }) {
           </div>
         </div>
         <div className="disco-wrap" aria-hidden="true">
-          <Disco anoIni={anoIni} anoFim={anoFim} />
+          <Disco intervalo={intervalo} />
           <div className="disco-capa">
             Lado A
             <br />
@@ -61,7 +58,7 @@ export function Capa({ ret }: { ret: Retrospectiva }) {
   )
 }
 
-function Disco({ anoIni, anoFim }: { anoIni: string; anoFim: string }) {
+function Disco({ intervalo }: { intervalo: string }) {
   const sulcos = Array.from({ length: 14 }, (_, i) => 96 - i * 4.2)
   return (
     <svg className="disco" viewBox="0 0 200 200">
@@ -77,7 +74,7 @@ function Disco({ anoIni, anoFim }: { anoIni: string; anoFim: string }) {
       <circle cx="100" cy="100" r="38" fill="none" stroke="#1c1915" strokeWidth="1" />
       <text fontSize="7" fill="#1c1915" className="disco-etiqueta" letterSpacing="1.1">
         <textPath href="#arco-etiqueta">
-          Retrospectiva · {anoIni}–{anoFim} · lado A ·
+          Retrospectiva · {intervalo} · lado A ·
         </textPath>
       </text>
       <circle cx="100" cy="100" r="4" fill="var(--papel)" />

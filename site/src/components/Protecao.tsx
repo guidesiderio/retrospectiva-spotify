@@ -22,7 +22,7 @@ export class Protecao extends Component<{ children: ReactNode; aoReiniciar: () =
         <p className="erro">{this.state.erro.message}</p>
         <p>
           O arquivo aberto tem um formato que o site não esperava. Gere de novo com{' '}
-          <code>retrospectiva gerar</code> ou volte para a demonstração.
+          <code>retrospectiva gerar</code> ou recarregue os dados originais do site.
         </p>
         <button
           type="button"
@@ -32,7 +32,7 @@ export class Protecao extends Component<{ children: ReactNode; aoReiniciar: () =
             this.props.aoReiniciar()
           }}
         >
-          Voltar à demonstração
+          Recarregar os dados do site
         </button>
       </main>
     )

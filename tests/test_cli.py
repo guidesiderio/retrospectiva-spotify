@@ -121,3 +121,20 @@ def test_comando_generos_consulta_so_os_mais_ouvidos(tmp_path, zip_sintetico, mo
     dados = json.loads(cache.read_text("utf-8"))
     assert len(dados["artistas"]) == 3 and len(pedidos) == 3
     assert "Gêneros encontrados para 0 de 3" in capsys.readouterr().out
+
+
+def test_fuso_invalido_e_historico_vazio_dao_erro_sem_traceback(tmp_path, capsys):
+    zip_path = tmp_path / "exemplo.zip"
+    assert main(["sintetico", "--saida", str(zip_path), "--reproducoes", "500"]) == 0
+    assert main(["gerar", "--entrada", str(zip_path), "--sem-parquet", "--fuso", "Fortaleza"]) == 1
+    assert "Fuso horário desconhecido" in capsys.readouterr().err
+
+    pasta = tmp_path / "vazio"
+    pasta.mkdir()
+    (pasta / "Streaming_History_Audio_2020_0.json").write_text("[]", "utf-8")
+    assert main(["gerar", "--entrada", str(pasta), "--sem-parquet"]) == 1
+    assert "nenhuma reprodução" in capsys.readouterr().err
+
+    (pasta / "Streaming_History_Audio_2020_0.json").write_text('{"ts": 1}', "utf-8")
+    assert main(["gerar", "--entrada", str(pasta), "--sem-parquet"]) == 1
+    assert "Erro" in capsys.readouterr().err

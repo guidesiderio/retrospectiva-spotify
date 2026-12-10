@@ -11,6 +11,8 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
+import duckdb
+
 from retrospectiva import FUSO_PADRAO, __version__
 from retrospectiva.analises import rodar_todas
 from retrospectiva.generos import (
@@ -21,6 +23,7 @@ from retrospectiva.generos import (
     genero_principal,
     gravar_cache,
     ler_cache,
+    precisa_consultar,
 )
 from retrospectiva.ingestao import carregar, exportar_parquet
 from retrospectiva.privado import (
@@ -39,6 +42,8 @@ ZIP_EXEMPLO = Path("data/exemplo/my_spotify_data.zip")
 JSON_SITE = Path("site/public/dados/retrospectiva.json")
 JSON_PRIVADO = Path("privado/retrospectiva.json")
 GENEROS_EXEMPLO = Path("data/exemplo/generos.json")
+# A demonstração grava o Parquet à parte para não sobrescrever o do histórico real.
+PARQUET_EXEMPLO = Path("data/exemplo/reproducoes.parquet")
 LIMITE_GENEROS = 200
 
 
@@ -120,7 +125,7 @@ def artistas_mais_ouvidos(entrada: Path, limite: int, fuso: str = FUSO_PADRAO) -
 def generos(args: argparse.Namespace) -> dict:
     artistas = artistas_mais_ouvidos(args.entrada, args.limite, args.fuso)
     ja = ler_cache(args.cache)["artistas"]
-    novos = [a for a in artistas if a not in ja]
+    novos = [a for a in artistas if precisa_consultar(ja.get(a))]
     minutos = len(novos) * 2 * INTERVALO_S / 60
     tempo = f"cerca de {minutos:.0f} min" if minutos >= 1 else "menos de 1 min"
     print(
@@ -229,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.comando == "demo":
             zip_demo = gerar_zip(ZIP_EXEMPLO, seed=args.seed)
             gravar_cache(GENEROS_EXEMPLO, cache_sintetico(generos_sinteticos(args.seed)))
-            gerar(zip_demo, args.saida, PARQUET_PADRAO, generos=GENEROS_EXEMPLO)
+            gerar(zip_demo, args.saida, PARQUET_EXEMPLO, generos=GENEROS_EXEMPLO)
         elif args.comando == "generos":
             if args.limite < 1:
                 raise ValueError("--limite precisa ser pelo menos 1.")
@@ -241,6 +246,7 @@ def main(argv: list[str] | None = None) -> int:
         ValueError,
         OSError,
         subprocess.CalledProcessError,
+        duckdb.Error,
     ) as erro:
         print(f"Erro: {erro}", file=sys.stderr)
         return 1

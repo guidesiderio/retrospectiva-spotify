@@ -54,7 +54,7 @@ def test_volume_proximo_do_alvo(registros_pequenos):
     assert 9_000 <= len(registros_pequenos) <= 15_000
 
 
-def test_ordenado_e_sem_sobreposicao_grosseira(registros_pequenos):
+def test_ordenado_por_ts(registros_pequenos):
     ts = [r["ts"] for r in registros_pequenos]
     assert ts == sorted(ts)
 

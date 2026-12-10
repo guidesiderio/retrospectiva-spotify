@@ -2,6 +2,51 @@
 
 Entradas mais recentes no topo.
 
+## 2026-12-10 07:00 — revisão independente
+
+**Como revisei:** segui o README do zero (uv sync, ruff, pytest, `demo`, `gerar`, `privado
+--sem-build --sem-servir`, `npm ci`, lint, Vitest, build, `npm run dev`), conferi o deploy e cada
+número do README contra o JSON, e rodei três revisores em paralelo (Python/SQL, site, segurança e
+documentação). Tudo funcionava e os números batiam; os problemas estavam nos casos de borda.
+
+**Corrigido (com testes):**
+- **Grave:** `retrospectiva privado --destino site` apagava o código-fonte do site (bastava a pasta
+  ter `index.html`). Agora só apaga pastas com o marcador `.retrospectiva-privado` e recusa destinos
+  que se sobrepõem a `site/` ou ao `dist`.
+- Um `ts` com fração de segundo (ou inválido) derrubava a ingestão inteira; agora é lido com
+  `try_cast` e os inválidos são descartados com aviso. Histórico vazio, fuso desconhecido
+  (`--fuso Fortaleza`) e JSON malformado davam traceback; agora dão "Erro:" com mensagem clara.
+- Sessões: com reproduções sobrepostas (podcast com música por cima) uma sessão nascia dentro de
+  outra; a pausa agora é medida contra o maior fim anterior. O artista principal da sessão saía de
+  `mode()` com empate aleatório, e o JSON da demonstração mudava a cada `demo`; agora é
+  reproduzível.
+- Início da reprodução calculado em UTC (antes errava 1 h em fusos com horário de verão); `fonte`
+  (áudio/vídeo) vem do nome do arquivo, não do caminho; fases não quebram num semestre sem escuta.
+- Artistas e faixas diferentes passam a contar só escutas ≥ 30 s, como os rankings e as
+  descobertas (faixas da demonstração: 1.648 → 1.642; README atualizado).
+- Gêneros: um 403/401/5xx do MusicBrainz marcava os 200 artistas como "sem gênero" para sempre;
+  agora só 400/404 ficam no cache e os demais interrompem a rodada.
+- `demo` gravava o Parquet em `data/processado/`, por cima do Parquet do histórico real; agora usa
+  `data/exemplo/`.
+- Site: eixo de anos de "As fases" desalinhado com número ímpar de semestres; contraste do laranja
+  (botões e fase do ano) e dos números de ranking abaixo de 4,5:1; validação do JSON aberto
+  (`analises: null`, números inválidos → "NaN horas"); "1 anos" e "2026–2026" na capa e no cartão;
+  nomes longos sem espaço estouravam a largura no celular; decimais com ponto; "100%" de cobertura
+  inventado em arquivos antigos; mensagem errada quando o MusicBrainz não acha nenhum artista;
+  listas vazias sem aviso; blocos de fase inacessíveis por teclado; botão "Voltar à demonstração"
+  que no modo privado recarrega os dados reais.
+- CI com `permissions: contents: read`; README com Node 22.12+, aviso de repositório privado,
+  `vercel link` para publicar de um clone novo, exemplo de `sintetico` que não sobrescreve o zip da
+  demo, diagrama com a seta da ingestão para `generos.py`; pré-requisitos nas pendências.
+- Testes: 67 em Python (eram 54) e 32 no site (eram 29). Demonstração regerada e republicada.
+
+**Não corrigido (baixo risco, registrado):** extração do zip sem limite de tamanho (a entrada é o
+arquivo do próprio usuário); site sem cabeçalhos de segurança extras (CSP etc.) e com Google Fonts;
+o servidor do modo privado lista diretórios (só escuta em 127.0.0.1).
+
+**Plano:** todos os itens marcados conferem com o que existe. **Pendências:** completas; só
+dependem do Guilherme (pedir o histórico, rodar com ele, decidir se publica a versão real).
+
 ## 2026-12-10 02:07 — sessão: deploy, README e gêneros
 
 **Encontrado ao começar:** a sessão anterior (2026-12-09) entregou estrutura, gerador sintético,

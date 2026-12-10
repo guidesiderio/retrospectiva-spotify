@@ -15,6 +15,8 @@ from pathlib import Path
 PASTA_SITE = Path("site")
 DIST_PADRAO = PASTA_SITE / "dist"
 DESTINO_PADRAO = Path("privado/site")
+# Arquivo que marca uma pasta montada por este módulo; só pastas com ele podem ser apagadas.
+MARCADOR = ".retrospectiva-privado"
 
 
 def construir_site(pasta_site: Path = PASTA_SITE) -> Path:
@@ -32,8 +34,14 @@ def construir_site(pasta_site: Path = PASTA_SITE) -> Path:
 
 
 def _pode_apagar(pasta: Path) -> bool:
-    """Só apaga o destino se ele estiver vazio ou for um site montado antes (tem index.html)."""
-    return not any(pasta.iterdir()) or (pasta / "index.html").exists()
+    """Só apaga o destino se ele estiver vazio ou tiver o marcador de um site montado antes."""
+    return not any(pasta.iterdir()) or (pasta / MARCADOR).exists()
+
+
+def _sobrepoe(a: Path, b: Path) -> bool:
+    """True se as pastas forem a mesma ou uma estiver dentro da outra."""
+    a, b = a.resolve(), b.resolve()
+    return a == b or a in b.parents or b in a.parents
 
 
 def montar_site_privado(json_real: Path, dist: Path, destino: Path = DESTINO_PADRAO) -> Path:
@@ -44,6 +52,14 @@ def montar_site_privado(json_real: Path, dist: Path, destino: Path = DESTINO_PAD
         )
     if not json_real.exists():
         raise FileNotFoundError(f"JSON não encontrado: {json_real}")
+    for protegida in (dist, PASTA_SITE):
+        if protegida.exists() and _sobrepoe(destino, protegida):
+            raise ValueError(
+                f"{destino} se sobrepõe a {protegida}; escolha uma pasta fora do site "
+                "(o padrão é privado/site)."
+            )
+    if destino.is_file():
+        raise ValueError(f"{destino} é um arquivo; escolha uma pasta.")
     if destino.exists():
         if not _pode_apagar(destino):
             raise ValueError(
@@ -51,6 +67,7 @@ def montar_site_privado(json_real: Path, dist: Path, destino: Path = DESTINO_PAD
             )
         shutil.rmtree(destino)
     shutil.copytree(dist, destino)
+    (destino / MARCADOR).write_text("Pasta montada por `retrospectiva privado`.\n", "utf-8")
     (destino / "dados").mkdir(exist_ok=True)
     shutil.copyfile(json_real, destino / "dados" / "retrospectiva.json")
     return destino

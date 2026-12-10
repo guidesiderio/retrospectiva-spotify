@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { MESES, fmtHoras, fmtInteiro, serieMensal } from '../lib/dados'
+import { MESES, fmtDecimal, fmtHoras, fmtInteiro, serieMensal } from '../lib/dados'
 import type { Analises } from '../lib/tipos'
 import { useDica } from './usarDica'
 
@@ -107,9 +107,9 @@ export function LinhaDoTempo({ analises, ano, aoEscolherAno }: Props) {
                   <td>
                     {MESES[s.mes - 1]} de {s.ano}
                   </td>
-                  <td className="num">{s.horas.toFixed(1)}</td>
-                  <td className="num">{s.horas_musica.toFixed(1)}</td>
-                  <td className="num">{s.horas_podcast.toFixed(1)}</td>
+                  <td className="num">{fmtDecimal(s.horas)}</td>
+                  <td className="num">{fmtDecimal(s.horas_musica)}</td>
+                  <td className="num">{fmtDecimal(s.horas_podcast)}</td>
                 </tr>
               ))}
             </tbody>

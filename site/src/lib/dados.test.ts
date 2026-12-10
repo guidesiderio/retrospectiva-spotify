@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
+  anosDoEixo,
   dadosCartao,
   extremosPulo,
   fmtData,
   fmtHora,
   fmtHoras,
+  fmtIntervaloAnos,
+  fmtPct,
   coberturaTotal,
   fatiasComCobertura,
   fraseDoAno,
@@ -71,7 +74,9 @@ describe('validarRetrospectiva', () => {
 
   it('preenche análises opcionais e meta ausentes', () => {
     const a = analisesVazias() as unknown as Record<string, unknown>
-    a.resumo_geral = [{ horas: 1, primeiro_dia: '2020-01-01', ultimo_dia: '2020-12-31' }]
+    a.resumo_geral = [
+      { horas: 1, escutas: 2, artistas: 1, anos: 1, primeiro_dia: '2020-01-01', ultimo_dia: '2020-12-31' },
+    ]
     a.resumo_por_ano = [{ ano: 2020 }]
     delete a.podcasts
     const r = validarRetrospectiva({ meta: {}, analises: a })
@@ -319,5 +324,31 @@ describe('gêneros', () => {
     const r = validarRetrospectiva(bruto)
     expect(r.meta.generos).toBeNull()
     expect(r.analises.generos_por_ano).toEqual([])
+  })
+})
+
+describe('revisão: casos de borda', () => {
+  it('recusa analises nulas ou resumo com números inválidos, em português', () => {
+    expect(() => validarRetrospectiva({ meta: {}, analises: null })).toThrow(/Faltam as chaves/)
+    const bruto = JSON.parse(JSON.stringify(demo)) as { analises: { resumo_geral: { horas: unknown }[] } }
+    bruto.analises.resumo_geral[0].horas = 'muito'
+    expect(() => validarRetrospectiva(bruto)).toThrow(/valores inválidos em: horas/)
+  })
+
+  it('eixo das fases com número ímpar de semestres não estoura a grade', () => {
+    expect(anosDoEixo(2016, 3)).toEqual([
+      { ano: 2016, span: 2 },
+      { ano: 2017, span: 1 },
+    ])
+    const eixo = anosDoEixo(2016, 21)
+    expect(eixo.reduce((t, a) => t + a.span, 0)).toBe(21)
+    expect(eixo.at(-1)).toEqual({ ano: 2026, span: 1 })
+  })
+
+  it('intervalo de um ano só e porcentagem sem base', () => {
+    expect(fmtIntervaloAnos('2026-01-02', '2026-11-30')).toBe('2026')
+    expect(fmtIntervaloAnos('2016-03-01', '2026-11-30')).toBe('2016–2026')
+    expect(fmtPct(null)).toBe('—')
+    expect(fmtPct(0.255)).toBe('25,5%')
   })
 })

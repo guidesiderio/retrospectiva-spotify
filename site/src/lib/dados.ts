@@ -27,7 +27,13 @@ export function validarRetrospectiva(bruto: unknown): Retrospectiva {
   }
   const obj = bruto as Record<string, unknown>
   const analises = obj.analises as Record<string, unknown> | undefined
-  if (typeof obj.meta !== 'object' || obj.meta === null || typeof analises !== 'object') {
+  if (
+    typeof obj.meta !== 'object' ||
+    obj.meta === null ||
+    typeof analises !== 'object' ||
+    analises === null ||
+    Array.isArray(analises)
+  ) {
     throw new Error('Faltam as chaves "meta" e "analises": gere o arquivo com `retrospectiva gerar`.')
   }
   const faltando = ANALISES_OBRIGATORIAS.filter((k) => !Array.isArray(analises[k]))
@@ -40,6 +46,10 @@ export function validarRetrospectiva(bruto: unknown): Retrospectiva {
   }
   if ((analises.resumo_por_ano as unknown[]).length === 0) {
     throw new Error('O arquivo não tem nenhum ano com escutas.')
+  }
+  const numericos = ['horas', 'escutas', 'artistas', 'anos'].filter((k) => !Number.isFinite(geral[k]))
+  if (numericos.length > 0) {
+    throw new Error(`O resumo geral do arquivo tem valores inválidos em: ${numericos.join(', ')}.`)
   }
   // Análises opcionais ausentes viram listas vazias, para o site não quebrar com versões antigas.
   const chaves: (keyof Analises)[] = [
@@ -90,7 +100,9 @@ const umaCasa = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
 
 export const fmtInteiro = (n: number) => inteiro.format(n)
 export const fmtDecimal = (n: number) => umaCasa.format(n)
-export const fmtPct = (fracao: number) => `${umaCasa.format(fracao * 100)}%`
+/** Fração em porcentagem; nulo (sem base para calcular) vira travessão. */
+export const fmtPct = (fracao: number | null | undefined) =>
+  fracao == null || !Number.isFinite(fracao) ? '—' : `${umaCasa.format(fracao * 100)}%`
 
 /** 95.5 → "95 h 30 min"; 0.75 → "45 min"; 1000 → "1.000 h". */
 export function fmtHoras(horas: number): string {
@@ -146,6 +158,13 @@ export function fmtHora(iso: string): string {
 }
 
 export const fmtSemestre = (ano: number, semestre: number) => `${ano}.${semestre}`
+
+/** "2016–2026", ou só "2026" quando o histórico cabe num ano. */
+export function fmtIntervaloAnos(primeiroDia: string, ultimoDia: string): string {
+  const ini = primeiroDia.slice(0, 4)
+  const fim = ultimoDia.slice(0, 4)
+  return ini === fim ? ini : `${ini}–${fim}`
+}
 
 /** Plural simples: plural(1, 'artista') → "1 artista"; plural(3, 'artista') → "3 artistas". */
 export function plural(n: number, singular: string, pluralForma = `${singular}s`): string {
@@ -216,6 +235,14 @@ export function serieMensal(linhas: HorasMes[]): HorasMes[] {
 /** Índice do semestre na linha do tempo das fases (0 = primeiro semestre do primeiro ano). */
 export function indiceSemestre(ano: number, semestre: number, anoBase: number): number {
   return (ano - anoBase) * 2 + (semestre - 1)
+}
+
+/** Rótulos do eixo das fases: cada ano ocupa 2 semestres, menos o último se a grade for ímpar. */
+export function anosDoEixo(anoBase: number, totalSemestres: number): { ano: number; span: number }[] {
+  return Array.from({ length: Math.ceil(totalSemestres / 2) }, (_, i) => ({
+    ano: anoBase + i,
+    span: Math.min(2, totalSemestres - i * 2),
+  }))
 }
 
 export function limitesFases(fases: Fase[]): { anoBase: number; totalSemestres: number } {
@@ -384,7 +411,7 @@ export function dadosCartao(ret: Retrospectiva, ano: number | null): DadosCartao
     const musica = a.top_musicas_geral[0]
     return {
       titulo: 'A vida inteira',
-      subtitulo: `${g.primeiro_dia.slice(0, 4)}–${g.ultimo_dia.slice(0, 4)}`,
+      subtitulo: fmtIntervaloAnos(g.primeiro_dia, g.ultimo_dia),
       numero: fmtInteiro(Math.round(g.horas)),
       rotuloNumero: 'horas de escuta',
       destaques: [

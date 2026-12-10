@@ -9,6 +9,7 @@ from retrospectiva.generos import (
     cache_sintetico,
     enriquecer,
     genero_principal,
+    gravar_cache,
     ler_cache,
     traduzir,
     user_agent,
@@ -219,3 +220,24 @@ def test_buscar_http_tenta_de_novo_em_falha_de_rede(monkeypatch):
     esperas = []
     assert generos.buscar_http("https://x", dormir=esperas.append) == {}
     assert esperas == [2.0]
+
+
+def test_erro_do_servico_interrompe_sem_marcar_o_artista(tmp_path):
+    import urllib.error
+
+    caminho = tmp_path / "g.json"
+
+    def bloqueado(url: str) -> dict:
+        raise urllib.error.HTTPError(url, 403, "proibido", {}, None)
+
+    with pytest.raises(urllib.error.HTTPError):
+        enriquecer(["Ana", "Beto"], caminho, ClienteMusicBrainz(bloqueado, 0))
+    assert ler_cache(caminho)["artistas"] == {}
+
+    # Uma entrada antiga com erro 403 (de versões anteriores) é consultada de novo.
+    gravar_cache(
+        caminho,
+        {"fonte": "musicbrainz", "artistas": {"Ana": {"mbid": None, "generos": [], "erro": 403}}},
+    )
+    cache = enriquecer(["Ana"], caminho, ClienteMusicBrainz(lambda url: {"artists": []}, 0))
+    assert "erro" not in cache["artistas"]["Ana"]

@@ -1,5 +1,5 @@
 -- O artista de cada fase da vida: o mais ouvido de cada semestre, juntando semestres seguidos
--- com o mesmo artista numa fase só.
+-- com o mesmo artista numa fase só. Semestres sem nenhuma escuta são pulados (não quebram a fase).
 WITH semestres AS (
     SELECT
         ano,
@@ -14,15 +14,19 @@ total AS (
 ),
 lider AS (
     SELECT s.ano, s.semestre, s.artista, s.ms, t.ms_total,
-        s.ano * 2 + s.semestre AS ordem
+        s.ano * 2 + s.semestre AS ordem_real
     FROM semestres s
     JOIN total t USING (ano, semestre)
     QUALIFY row_number() OVER (PARTITION BY s.ano, s.semestre ORDER BY s.ms DESC, s.artista) = 1
 ),
+numerado AS (
+    -- Numeração contínua só entre os semestres que têm escuta.
+    SELECT *, row_number() OVER (ORDER BY ordem_real) AS ordem FROM lider
+),
 grupos AS (
     SELECT *,
         ordem - row_number() OVER (PARTITION BY artista ORDER BY ordem) AS grupo
-    FROM lider
+    FROM numerado
 )
 SELECT
     artista,

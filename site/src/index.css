@@ -11,6 +11,9 @@
   --tinta-3: #8a8072;
   --laranja: #e8461e;
   --laranja-texto: #b8330f;
+  /* Fundo laranja com texto por cima: contraste de pelo menos 4,5:1 nos dois temas. */
+  --laranja-fundo: #b8330f;
+  --sobre-laranja: #fff;
   --azul: #1f4fbf;
   --amarelo: #f5c400;
   --grao-mistura: multiply;
@@ -42,6 +45,8 @@
     --tinta-3: #7d7466;
     --laranja: #ff6a3d;
     --laranja-texto: #ff8a63;
+    --laranja-fundo: #ff6a3d;
+    --sobre-laranja: #14120f;
     --azul: #7c9cff;
     --amarelo: #ffd84a;
     --grao-mistura: screen;
@@ -64,6 +69,8 @@
   --tinta-3: #7d7466;
   --laranja: #ff6a3d;
   --laranja-texto: #ff8a63;
+  --laranja-fundo: #ff6a3d;
+  --sobre-laranja: #14120f;
   --azul: #7c9cff;
   --amarelo: #ffd84a;
   --grao-mistura: screen;
@@ -225,13 +232,14 @@ button {
   transform: translateY(1px);
 }
 .botao-cheio {
-  background: var(--laranja);
-  border-color: var(--laranja);
-  color: #fff;
+  background: var(--laranja-fundo);
+  border-color: var(--laranja-fundo);
+  color: var(--sobre-laranja);
 }
 .botao-cheio:hover {
   background: var(--tinta);
   border-color: var(--tinta);
+  color: var(--papel);
 }
 
 /* ---------- aviso de demonstração ---------- */
@@ -598,6 +606,7 @@ button {
   letter-spacing: -0.02em;
 }
 .capitulo-frase {
+  overflow-wrap: anywhere;
   font-size: clamp(1.2rem, 2.2vw, 1.6rem);
   line-height: 1.4;
   margin: 0;
@@ -660,7 +669,7 @@ button {
 .ranking .pos {
   font-family: var(--f-mono);
   font-size: 0.7rem;
-  color: var(--tinta-3);
+  color: var(--tinta-2);
   text-align: right;
 }
 .ranking li:first-child .pos {
@@ -870,8 +879,12 @@ button {
   overflow: hidden;
 }
 .fase-linha.no-ano .fase-bloco {
-  background: var(--laranja);
-  color: #fff;
+  background: var(--laranja-fundo);
+  color: var(--sobre-laranja);
+}
+.fase-bloco:focus-visible {
+  outline: 2px solid var(--azul);
+  outline-offset: 2px;
 }
 
 /* ---------- lado B: cartões de texto ---------- */
@@ -926,6 +939,7 @@ button {
   margin-left: 4px;
 }
 .voltou h4 {
+  overflow-wrap: anywhere;
   margin: 8px 0 0;
   font-size: 1.15rem;
   line-height: 1.2;
@@ -976,7 +990,7 @@ button {
 .estacao li::marker {
   font-family: var(--f-mono);
   font-size: 0.7rem;
-  color: var(--tinta-3);
+  color: var(--tinta-2);
 }
 .estacao li:first-child {
   font-weight: 600;

@@ -29,7 +29,10 @@ flowchart LR
     S["sintetico.py<br/>gerador de 2016 a 2026<br/>(~100 mil reproduções)"] --> Z
     I --> P[("reproducoes.parquet<br/>data/processado/")]
     I --> A["analises.py<br/>21 consultas em<br/>src/retrospectiva/sql/*.sql"]
-    M["generos.py<br/>MusicBrainz, 1 req/s<br/>(só o nome do artista)"] --> C[("data/generos.json<br/>cache")]
+    I -->|artistas mais ouvidos| M["generos.py<br/>MusicBrainz, 1 req/s<br/>(só o nome do artista)"]
+    M --> C[("data/generos.json<br/>cache")]
+    S -.->|gêneros inventados| CE[("data/exemplo/generos.json")]
+    CE --> A
     C --> A
     A --> J["retrospectiva.json"]
     J -->|retrospectiva demo| D["site/public/dados/<br/>(sintético, publicado)"]
@@ -48,7 +51,8 @@ flowchart LR
 
 ## Como rodar do zero
 
-Pré-requisitos: [uv](https://docs.astral.sh/uv/) e Node.js 22 ou mais novo.
+Pré-requisitos: [uv](https://docs.astral.sh/uv/) e Node.js 22.12 ou mais novo (o Vite 8 e o Vitest
+exigem). O repositório é privado: o `git clone` abaixo só funciona com acesso a ele.
 
 ```bash
 git clone https://github.com/guidesiderio/retrospectiva-spotify.git
@@ -67,7 +71,7 @@ npm run dev        # http://localhost:5173
 Outros comandos:
 
 ```bash
-uv run retrospectiva sintetico --saida data/exemplo/my_spotify_data.zip --seed 7
+uv run retrospectiva sintetico --saida data/exemplo/seed7.zip --seed 7   # outro histórico inventado
 uv run retrospectiva gerar --entrada caminho/my_spotify_data.zip   # grava saida/retrospectiva.json
 uv run retrospectiva gerar --entrada "caminho/Spotify Extended Streaming History"   # pasta também serve
 ```
@@ -111,14 +115,18 @@ uv run retrospectiva privado --entrada data/my_spotify_data.zip
 ```
 
 Gera o JSON real em `privado/`, constrói o site, copia para `privado/site/` com os dados reais
-e serve em `http://127.0.0.1:8000/` (só esta máquina). `privado/`, `saida/`, `data/`, zips e
+e serve em `http://127.0.0.1:8000/` (só esta máquina). Por segurança, só apaga e remonta uma
+pasta de destino que ele mesmo criou (marcada com `.retrospectiva-privado`) e recusa destinos
+dentro de `site/`. `privado/`, `saida/`, `data/`, zips e
 Parquet estão no `.gitignore`. Opções: `--porta`, `--sem-build` (usa o `site/dist` existente),
 `--sem-servir` (só monta a pasta), `--fuso`.
 
 ### Publicar a demonstração
 
 ```bash
-cd site && vercel deploy --prod --yes
+cd site
+vercel link --project retrospectiva-spotify --yes   # só na primeira vez, num clone novo
+vercel deploy --prod --yes
 ```
 
 O JSON publicado leva `meta.demonstracao = true` (o gerador põe um arquivo marcador no zip) e o
@@ -134,7 +142,7 @@ alguém real. Servem para mostrar o que a retrospectiva entrega.
 | Período | 2016-03-01 a 2026-11-30 (11 anos, 3.533 dias com escuta) |
 | Escutas contáveis (≥ 30 s) | 80.964 |
 | Horas ouvidas | 5.982 (5.063 de música, 919 de podcast) |
-| Artistas / faixas diferentes | 122 / 1.648 |
+| Artistas / faixas diferentes (com escuta ≥ 30 s) | 122 / 1.642 |
 | Artista mais ouvido | Quarto 302 (3.211 escutas, 195 h) |
 | Música que mais tempo ficou sumida | "Lua da Meia-Noite", 5 anos (2019 → 2024) |
 | Gêneros mais ouvidos | indie (731 h), mpb (717 h), pop (581 h) |
@@ -150,6 +158,7 @@ A ingestão e as 21 análises sobre ~100 mil registros levam poucos segundos num
 - Fuso fixo por execução (`America/Fortaleza` por padrão): viagens a outros fusos aparecem no
   horário de casa.
 - Registros antigos não têm `skipped`; o pulo é inferido por `reason_end` + menos de 30 s.
+- Registros com `ts` que não é uma data válida são ignorados, com um aviso da contagem.
 - "Fase da vida" é o líder de cada semestre, sem saber de datas pessoais (mudança, formatura).
 - Gêneros dependem do MusicBrainz: artistas pequenos ou com nome ambíguo podem ficar sem gênero
   (o site mostra a cobertura) e cada artista conta só no gênero mais votado. A busca exige nome

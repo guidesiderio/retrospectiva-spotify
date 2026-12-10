@@ -1,5 +1,6 @@
 -- Os 5 artistas de cada estação do ano (hemisfério sul) somando todos os anos.
--- Em Teresina, setembro a dezembro é o "B-R-O-Bró", a época mais quente.
+-- Convenção meteorológica: verão = dez–fev, outono = mar–mai, inverno = jun–ago,
+-- primavera = set–nov. (Em Teresina a época mais quente é o "B-R-O-Bró", set–dez.)
 WITH por_estacao AS (
     SELECT
         CASE

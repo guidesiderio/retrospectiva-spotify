@@ -53,7 +53,7 @@ def test_fuso_fortaleza_e_inicio(tmp_path):
     fim, inicio, data, hora, dow = _uma(
         con, "SELECT fim_local, inicio_local, data, hora, dia_semana FROM reproducoes"
     )
-    # 03:10 UTC = 00:10 em Fortaleza; começou 10 minutos antes, no dia anterior (domingo).
+    # 03:10 UTC = 00:10 em Fortaleza; começou 10 minutos antes, à meia-noite de segunda.
     assert fim == datetime(2020, 6, 1, 0, 10)
     assert inicio == datetime(2020, 6, 1, 0, 0)
     assert str(data) == "2020-06-01" and hora == 0 and dow == 1
@@ -183,3 +183,71 @@ def test_parquet_ida_e_volta(tmp_path, zip_sintetico):
     assert _uma(con, "SELECT count(*), sum(ms_played) FROM reproducoes") == _uma(
         con2, "SELECT count(*), sum(ms_played) FROM reproducoes"
     )
+
+
+def test_inicio_no_dia_anterior_ao_fim(tmp_path):
+    # ts é o FIM: 03:05 UTC = 00:05 de segunda em Fortaleza; tocou 10 min, então começou às 23:55
+    # de domingo, e é o início que define data, hora e dia da semana.
+    (tmp_path / "Streaming_History_Audio_2020_0.json").write_text(
+        json.dumps([_reg("2020-06-01T03:05:00Z", ms_played=600_000)]), encoding="utf-8"
+    )
+    data, hora, dow = _uma(carregar(tmp_path), "SELECT data, hora, dia_semana FROM reproducoes")
+    assert str(data) == "2020-05-31" and hora == 23 and dow == 7
+
+
+def test_inicio_calculado_em_utc_na_troca_de_horario_de_verao(tmp_path):
+    # 2018-11-04 00:00 em São Paulo virou 01:00 (início do horário de verão). Terminou às 03:30 UTC
+    # (01:30 local, já no verão) depois de 1 h: começou às 02:30 UTC = 23:30 do dia 3 (sem verão).
+    (tmp_path / "Streaming_History_Audio_2018_0.json").write_text(
+        json.dumps([_reg("2018-11-04T03:30:00Z", ms_played=3_600_000)]), encoding="utf-8"
+    )
+    con = carregar(tmp_path, fuso="America/Sao_Paulo")
+    assert _uma(con, "SELECT inicio_local FROM reproducoes") == (datetime(2018, 11, 3, 23, 30),)
+
+
+def test_ts_com_fracao_ou_invalido_nao_derruba_a_ingestao(tmp_path, capsys):
+    dados = [
+        _reg("2020-01-01T12:00:00.123Z"),
+        _reg("nao-e-data", spotify_track_uri="spotify:track:x"),
+        _reg(None, spotify_track_uri="spotify:track:y"),
+    ]
+    (tmp_path / "Streaming_History_Audio_2020_0.json").write_text(
+        json.dumps(dados), encoding="utf-8"
+    )
+    con = carregar(tmp_path, fuso="UTC")
+    assert _uma(con, "SELECT count(*), max(hour(fim_utc)) FROM reproducoes") == (1, 12)
+    assert "2 de 3 registros" in capsys.readouterr().err
+
+
+def test_historico_vazio_e_fuso_invalido(tmp_path):
+    (tmp_path / "Streaming_History_Audio_2020_0.json").write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="nenhuma reprodução"):
+        carregar(tmp_path)
+    with pytest.raises(ValueError, match="Fuso horário desconhecido"):
+        carregar(tmp_path, fuso="Fortaleza")
+
+
+def test_fonte_vem_do_nome_do_arquivo_e_nao_da_pasta(tmp_path):
+    pasta = tmp_path / "Videos" / "spotify"
+    pasta.mkdir(parents=True)
+    (pasta / "Streaming_History_Audio_2020_0.json").write_text(
+        json.dumps([_reg("2020-01-01T12:00:00Z")]), encoding="utf-8"
+    )
+    (pasta / "Streaming_History_Video_2020.json").write_text(
+        json.dumps([_reg("2020-01-02T12:00:00Z", spotify_track_uri="spotify:track:v")]),
+        encoding="utf-8",
+    )
+    fontes = carregar(pasta).sql("SELECT fonte FROM reproducoes ORDER BY fim_utc").fetchall()
+    assert fontes == [("audio",), ("video",)]
+
+
+def test_duplicata_entre_endsong_e_streaming_history_no_zip(tmp_path):
+    destino = tmp_path / "my_spotify_data.zip"
+    registro = [_reg("2020-01-01T12:00:00Z")]
+    with zipfile.ZipFile(destino, "w") as zf:
+        zf.writestr("MyData/endsong_0.json", json.dumps(registro))
+        zf.writestr(
+            "Spotify Extended Streaming History/Streaming_History_Audio_2020_0.json",
+            json.dumps(registro),
+        )
+    assert _uma(carregar(destino), "SELECT count(*) FROM reproducoes") == (1,)

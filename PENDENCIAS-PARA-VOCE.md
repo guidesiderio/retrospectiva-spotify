@@ -20,7 +20,8 @@ chegar antes), então vale pedir já.
 
 ## 2. Rodar com o arquivo real quando ele chegar
 
-Na pasta do projeto:
+Pré-requisitos no computador: [uv](https://docs.astral.sh/uv/) e Node.js 22.12 ou mais novo
+(o Node só é necessário para o `privado` montar o site). Na pasta do projeto:
 
 ```bash
 uv sync

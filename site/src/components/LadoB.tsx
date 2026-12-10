@@ -61,6 +61,7 @@ export function Voltaram({ musicas }: { musicas: MusicaQueVoltou[] }) {
 }
 
 export function PrimeiroEncontro({ itens }: { itens: PrimeiraVez[] }) {
+  if (itens.length === 0) return <p className="nota">Sem dados de primeiras escutas.</p>
   const ordenados = [...itens].sort((a, b) => a.primeira_escuta.localeCompare(b.primeira_escuta))
   return (
     <ol className="primeira">
@@ -88,6 +89,7 @@ const ESTACOES: { nome: string; meses: string }[] = [
 ]
 
 export function Estacoes({ linhas }: { linhas: ArtistaEstacao[] }) {
+  if (linhas.length === 0) return <p className="nota">Sem dados de estações.</p>
   return (
     <div className="grade-4">
       {ESTACOES.map((e) => {
@@ -163,6 +165,7 @@ export function Maratonas({ sessoes, porAno }: { sessoes: MaiorSessao[]; porAno:
           <span>As maiores sessões</span>
           <span>horas sem parar</span>
         </h3>
+        {sessoes.length === 0 && <p className="nota">Sem dados de sessões.</p>}
         {sessoes.slice(0, 6).map((s) => (
           <div className="maratona" key={s.inicio}>
             <b>{fmtHoras(s.horas)}</b>
@@ -331,6 +334,15 @@ export function Generos({
     const g = generosComOutros(porAno)
     return { ordem: g.ordem, fatias: fatiasComCobertura(g.fatias, coberturaAnos) }
   }, [porAno, coberturaAnos])
+  if (porAno.length === 0 && fonte !== null && fonte !== 'sintetico') {
+    return (
+      <p className="nota">
+        O comando <code>retrospectiva generos</code> já rodou, mas nenhum dos artistas consultados
+        foi encontrado no MusicBrainz (gênero conhecido em 0% das horas). A busca exige o nome
+        idêntico ao do MusicBrainz; aumentar <code>--limite</code> pode ajudar.
+      </p>
+    )
+  }
   if (porAno.length === 0) {
     return (
       <p className="nota">
@@ -340,7 +352,8 @@ export function Generos({
       </p>
     )
   }
-  const total = coberturaAnos.length > 0 ? coberturaTotal(coberturaAnos) : 1
+  // Arquivos de versões antigas não trazem a cobertura: nesse caso a frase é omitida.
+  const total = coberturaAnos.length > 0 ? coberturaTotal(coberturaAnos) : null
   return (
     <>
       <div className="grade-2">
@@ -366,7 +379,7 @@ export function Generos({
       <p className="nota">
         {fonte === 'sintetico'
           ? 'Gêneros inventados pelo gerador, como o resto da demonstração.'
-          : `Gêneros do MusicBrainz, votados pela comunidade; cada artista conta só no seu gênero principal. Gênero conhecido em ${fmtPct(total)} das horas de música.`}
+          : `Gêneros do MusicBrainz, votados pela comunidade; cada artista conta só no seu gênero principal.${total === null ? '' : ` Gênero conhecido em ${fmtPct(total)} das horas de música.`}`}
       </p>
     </>
   )

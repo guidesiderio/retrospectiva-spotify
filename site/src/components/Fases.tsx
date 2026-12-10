@@ -1,4 +1,4 @@
-import { fmtHoras, fmtPct, fmtSemestre, indiceSemestre, limitesFases } from '../lib/dados'
+import { anosDoEixo, fmtHoras, fmtPct, fmtSemestre, indiceSemestre, limitesFases } from '../lib/dados'
 import type { Fase } from '../lib/tipos'
 import { useDica } from './usarDica'
 
@@ -6,7 +6,7 @@ export function Fases({ fases, ano }: { fases: Fase[]; ano: number }) {
   const dica = useDica()
   const { anoBase, totalSemestres } = limitesFases(fases)
   if (fases.length === 0) return <p className="nota">Sem dados de fases.</p>
-  const anos = Array.from({ length: Math.ceil(totalSemestres / 2) }, (_, i) => anoBase + i)
+  const anos = anosDoEixo(anoBase, totalSemestres)
   const colunas = `repeat(${totalSemestres}, minmax(0, 1fr))`
   const trilho = { gridTemplateColumns: colunas, '--semestres': totalSemestres } as React.CSSProperties
 
@@ -15,8 +15,8 @@ export function Fases({ fases, ano }: { fases: Fase[]; ano: number }) {
       <div className="fases-eixo" aria-hidden="true">
         <span />
         <div className="fases-anos" style={{ gridTemplateColumns: colunas }}>
-          {anos.map((a) => (
-            <span key={a} style={{ gridColumn: 'span 2' }}>
+          {anos.map(({ ano: a, span }) => (
+            <span key={a} style={{ gridColumn: `span ${span}` }}>
               {a}
             </span>
           ))}
@@ -43,6 +43,8 @@ export function Fases({ fases, ano }: { fases: Fase[]; ano: number }) {
               <div className="fase-trilho" style={trilho}>
                 <span
                   className="fase-bloco"
+                  tabIndex={0}
+                  aria-label={`${f.artista}: ${periodo}, ${fmtHoras(f.horas)}, ${fmtPct(f.participacao)} de tudo que tocou`}
                   style={{ gridColumn: `${inicio + 1} / ${fim + 2}` }}
                   {...dica(f.artista, [
                     periodo,

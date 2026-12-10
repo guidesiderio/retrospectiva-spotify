@@ -16,11 +16,19 @@ Formato: data, decisão, motivo, alternativas consideradas.
 
 ## 2026-12-09 — Régua de escuta, pulo, sessão e fase
 
-- **Escuta contável:** música com 30 s ou mais (régua do Spotify). Rankings contam escutas; horas somam tudo.
+- **Escuta contável:** música com 30 s ou mais (régua do Spotify). Rankings e contagens de
+  artistas e faixas diferentes contam escutas; horas (inclusive as de gênero) somam tudo. Assim um
+  pulo de 2 s de um artista não o torna "artista ouvido" nem "descoberta" (revisão 2026-12-10).
 - **Pulo:** `skipped = true`; se `skipped` for nulo (registros antigos), `reason_end` em `fwdbtn`/`backbtn` com menos de 30 s.
-- **Sessão:** nova sessão após mais de 30 minutos sem nada tocando (inclui podcasts).
-- **Fase da vida:** o artista mais ouvido de cada semestre; semestres seguidos com o mesmo líder viram uma fase. Escolhido por não depender de datas pessoais (formatura, mudança) que o código não sabe.
-- **Hora e dia** saem do início da reprodução (`ts` é o fim) no fuso `America/Fortaleza`.
+- **Sessão:** nova sessão após mais de 30 minutos sem nada tocando (inclui podcasts). A pausa é
+  medida contra o maior fim anterior, não só o da reprodução anterior, para reproduções sobrepostas
+  (podcast longo com música por cima) não partirem uma sessão. O artista principal da sessão é o
+  que mais tocou, com empate decidido pelo nome (JSON reproduzível).
+- **Fase da vida:** o artista mais ouvido de cada semestre; semestres seguidos com o mesmo líder viram uma fase
+  (semestres sem nenhuma escuta são pulados e não quebram a fase). Escolhido por não depender de datas pessoais (formatura, mudança) que o código não sabe.
+- **Hora e dia** saem do início da reprodução (`ts` é o fim) no fuso `America/Fortaleza`. O início é
+  calculado em UTC (`ts - ms_played`) e só depois convertido, para não errar em fusos com horário de
+  verão.
 
 ## 2026-12-09 — Marcador de dados sintéticos
 
@@ -41,7 +49,7 @@ Formato: data, decisão, motivo, alternativas consideradas.
 ## 2026-12-09 — Gráficos sem biblioteca e cartões em canvas
 
 - **Decisão:** os gráficos (barras mensais, mapa de calor, fases, plataformas) são HTML/CSS com grid, sem biblioteca de gráficos; os cartões compartilháveis são desenhados à mão num `<canvas>` 1080 × 1350 e exportados como PNG (com `navigator.share` quando o navegador aceita arquivos).
-- **Motivo:** os gráficos são simples, o visual de "encarte de disco" pede controle fino de tipografia, e o bundle fica em ~80 kB gzip. Desenhar o cartão no canvas evita dependências como `html-to-image` e garante o mesmo resultado em qualquer tema.
+- **Motivo:** os gráficos são simples, o visual de "encarte de disco" pede controle fino de tipografia, e o bundle fica em ~83 kB gzip. Desenhar o cartão no canvas evita dependências como `html-to-image` e garante o mesmo resultado em qualquer tema.
 - **Cores:** as 6 cores das plataformas são a paleta categórica de referência da skill de visualização, validada no fundo de papel (`#f2ebdd`) e no escuro (`#14120f`); no claro, 4 delas ficam abaixo de 3:1 de contraste, por isso há legenda com nome, dica no hover e tabela.
 - **Alternativas:** Recharts/visx (mais peso, visual genérico); `html-to-image` para o cartão (depende de fontes e do tema da página).
 
@@ -69,7 +77,9 @@ Formato: data, decisão, motivo, alternativas consideradas.
   gênero conhecido) de cada ano na análise `cobertura_generos`, que inclui os anos sem nenhum
   gênero conhecido; no site, a parte sem gênero aparece tracejada em cada barra (sem isso, um ano
   com 5% de cobertura pareceria "100% indie").
-- **Erros:** um 4xx de um artista fica gravado no cache (`erro`) e a fila segue; falha de rede usa
+- **Erros:** um 400 ou 404 de um artista fica gravado no cache (`erro`) e a fila segue. 401, 403,
+  429 e 5xx são do serviço, não do nome: interrompem a rodada sem marcar o artista, e entradas
+  antigas com esses erros são consultadas de novo (revisão 2026-12-10). Falha de rede usa
   a mesma espera crescente do 503; Ctrl+C sai com código 130 e o cache salvo.
 - **Limite de taxa:** intervalo de 1,1 s entre requisições e, em 503/429, nova tentativa com o
   `Retry-After` do servidor ou espera de 2, 4, 8 e 16 s. Por padrão só os 200 artistas mais

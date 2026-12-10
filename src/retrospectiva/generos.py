@@ -26,6 +26,8 @@ USER_AGENT_BASE = "spotify-history-genres/0.1"
 INTERVALO_S = 1.1
 CACHE_PADRAO = Path("data/generos.json")
 MAX_GENEROS = 3
+# Erros HTTP que dizem respeito ao nome consultado; ficam gravados no cache.
+ERROS_DO_ARTISTA = frozenset({400, 404})
 
 # Nomes do MusicBrainz (em inglês) que ficam melhores em português. O resto passa como está.
 TRADUCAO = {
@@ -217,7 +219,7 @@ def enriquecer(
     cache = ler_cache(caminho_cache)
     if cache.get("fonte") != "musicbrainz":
         raise ValueError(f"{caminho_cache} não veio do MusicBrainz; use outro --cache.")
-    faltando = [a for a in dict.fromkeys(artistas) if a not in cache["artistas"]]
+    faltando = [a for a in dict.fromkeys(artistas) if precisa_consultar(cache["artistas"].get(a))]
     try:
         for i, artista in enumerate(faltando, start=1):
             entrada: dict = {"mbid": None, "generos": [], "consultado_em": hoje.isoformat()}
@@ -226,8 +228,10 @@ def enriquecer(
                 if entrada["mbid"]:
                     entrada["generos"] = cliente.generos(entrada["mbid"])
             except urllib.error.HTTPError as erro:
-                # 4xx de um nome específico (ex.: 400) não pode travar a fila para sempre.
-                if not 400 <= erro.code < 500 or erro.code == 429:
+                # 400/404 de um nome específico não podem travar a fila para sempre. Os demais
+                # (401, 403, 429, 5xx) dizem respeito ao serviço, não ao artista: interrompem a
+                # rodada sem marcar ninguém, e o artista é consultado de novo na próxima.
+                if erro.code not in ERROS_DO_ARTISTA:
                     raise
                 entrada["erro"] = erro.code
             cache["artistas"][artista] = entrada
@@ -239,6 +243,14 @@ def enriquecer(
         # Ctrl+C ou erro de rede no meio: o que já foi consultado não se perde.
         gravar_cache(caminho_cache, cache)
     return cache
+
+
+def precisa_consultar(entrada: dict | None) -> bool:
+    """Artista fora do cache, ou que ficou com um erro que não é culpa do nome."""
+    if entrada is None:
+        return True
+    erro = entrada.get("erro") if isinstance(entrada, dict) else None
+    return erro is not None and erro not in ERROS_DO_ARTISTA
 
 
 def cache_sintetico(mapa: dict[str, str]) -> dict:

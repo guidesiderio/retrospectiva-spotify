@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import sys
 import tempfile
 import zipfile
 from pathlib import Path
@@ -46,28 +47,38 @@ COLUNAS_JSON = {
 PULO_MS = 30_000
 
 SQL_NORMALIZAR = """
-WITH dedup AS (
-    SELECT DISTINCT ON (ts, coalesce(spotify_track_uri, spotify_episode_uri, audiobook_uri,
-                        master_metadata_track_name, ''), ms_played) *
+WITH validos AS (
+    -- try_cast aceita "2020-01-01T12:00:00Z" e também frações de segundo; o que não for data
+    -- vira NULL e é descartado em vez de derrubar a ingestão inteira.
+    SELECT try_cast(ts AS TIMESTAMPTZ) AS fim_tz, *
     FROM bruto
-    WHERE ts IS NOT NULL AND ms_played IS NOT NULL
+    WHERE ms_played IS NOT NULL
+),
+dedup AS (
+    SELECT DISTINCT ON (fim_tz, coalesce(spotify_track_uri, spotify_episode_uri, audiobook_uri,
+                        master_metadata_track_name, ''), ms_played) *
+    FROM validos
+    WHERE fim_tz IS NOT NULL
 ),
 base AS (
     SELECT
-        strptime(ts, '%Y-%m-%dT%H:%M:%SZ') AS fim_utc,
-        CAST(ts AS TIMESTAMPTZ) AT TIME ZONE $fuso AS fim_local,
+        fim_tz AT TIME ZONE 'UTC' AS fim_utc,
+        fim_tz AT TIME ZONE $fuso AS fim_local,
+        -- O início é calculado em UTC e só depois convertido: assim uma mudança de horário de
+        -- verão no fuso escolhido não desloca a hora de início.
+        (fim_tz - to_milliseconds(ms_played)) AT TIME ZONE $fuso AS inicio_local,
         *
     FROM dedup
 )
 SELECT
     fim_utc,
     fim_local,
-    fim_local - to_milliseconds(ms_played) AS inicio_local,
-    CAST(fim_local - to_milliseconds(ms_played) AS DATE) AS data,
-    year(fim_local - to_milliseconds(ms_played)) AS ano,
-    month(fim_local - to_milliseconds(ms_played)) AS mes,
-    isodow(fim_local - to_milliseconds(ms_played)) AS dia_semana,
-    hour(fim_local - to_milliseconds(ms_played)) AS hora,
+    inicio_local,
+    CAST(inicio_local AS DATE) AS data,
+    year(inicio_local) AS ano,
+    month(inicio_local) AS mes,
+    isodow(inicio_local) AS dia_semana,
+    hour(inicio_local) AS hora,
     ms_played,
     ms_played / 60000.0 AS minutos,
     CASE
@@ -120,7 +131,10 @@ SELECT
         ELSE to_timestamp(offline_timestamp) AT TIME ZONE 'UTC'
     END AS offline_em,
     coalesce(incognito_mode, false) AS incognito,
-    CASE WHEN filename ILIKE '%Video%' THEN 'video' ELSE 'audio' END AS fonte,
+    CASE
+        WHEN regexp_extract(replace(filename, '\\', '/'), '[^/]+$') ILIKE '%Video%' THEN 'video'
+        ELSE 'audio'
+    END AS fonte,
     regexp_extract(replace(filename, '\\', '/'), '[^/]+$') AS arquivo
 FROM base
 ORDER BY fim_utc
@@ -158,6 +172,7 @@ def carregar(
     con = con or duckdb.connect()
     if not entrada.exists():
         raise FileNotFoundError(f"Entrada não encontrada: {entrada}")
+    validar_fuso(con, fuso)
 
     with tempfile.TemporaryDirectory(prefix="retrospectiva_") as tmp:
         if entrada.is_file() and zipfile.is_zipfile(entrada):
@@ -182,9 +197,36 @@ def carregar(
                 f"CREATE OR REPLACE TABLE {tabela} AS {SQL_NORMALIZAR}",
                 {"fuso": fuso, "pulo_ms": PULO_MS},
             )
+            (lidos,) = con.execute("SELECT count(*) FROM bruto").fetchall()[0]
+            (sem_data,) = con.execute(
+                "SELECT count(*) FROM bruto WHERE try_cast(ts AS TIMESTAMPTZ) IS NULL"
+            ).fetchall()[0]
+        except duckdb.Error as erro:
+            raise ValueError(f"Não consegui ler o histórico em {entrada}: {erro}") from erro
         finally:
             con.unregister("bruto")
+    if sem_data:
+        print(
+            f"Aviso: {sem_data} de {lidos} registros sem data válida em 'ts' foram ignorados.",
+            file=sys.stderr,
+        )
+    (total,) = con.execute(f"SELECT count(*) FROM {tabela}").fetchall()[0]
+    if total == 0:
+        raise ValueError(f"O histórico em {entrada} não tem nenhuma reprodução.")
     return con
+
+
+def validar_fuso(con: duckdb.DuckDBPyConnection, fuso: str) -> None:
+    """Recusa fusos desconhecidos com uma mensagem clara (ex.: 'Fortaleza' em vez de
+    'America/Fortaleza')."""
+    try:
+        con.execute(
+            "SELECT TIMESTAMPTZ '2020-01-01 00:00:00+00' AT TIME ZONE $fuso", {"fuso": fuso}
+        ).fetchall()
+    except duckdb.Error as erro:
+        raise ValueError(
+            f"Fuso horário desconhecido: {fuso!r}. Use um nome IANA, como 'America/Fortaleza'."
+        ) from erro
 
 
 def exportar_parquet(con: duckdb.DuckDBPyConnection, destino: Path | str) -> Path:

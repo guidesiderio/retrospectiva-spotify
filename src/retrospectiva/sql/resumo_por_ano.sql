@@ -1,4 +1,4 @@
--- Um retrato de cada ano.
+-- Um retrato de cada ano. Horas somam tudo; artistas e faixas contam só escutas (≥ 30 s).
 WITH primeira AS (
     SELECT artista, min(ano) AS ano_descoberta FROM escutas GROUP BY artista
 ),
@@ -11,8 +11,8 @@ SELECT
     coalesce(round(sum(r.ms_played) FILTER (WHERE r.tipo = 'musica') / 3600000.0, 1), 0) AS horas_musica,
     coalesce(round(sum(r.ms_played) FILTER (WHERE r.tipo = 'podcast') / 3600000.0, 1), 0) AS horas_podcast,
     count(*) FILTER (WHERE r.tipo = 'musica' AND r.ms_played >= 30000) AS escutas,
-    count(DISTINCT r.artista) FILTER (WHERE r.tipo = 'musica') AS artistas,
-    count(DISTINCT r.faixa_uri) FILTER (WHERE r.tipo = 'musica') AS faixas,
+    count(DISTINCT r.artista) FILTER (WHERE r.tipo = 'musica' AND r.ms_played >= 30000) AS artistas,
+    count(DISTINCT r.faixa_uri) FILTER (WHERE r.tipo = 'musica' AND r.ms_played >= 30000) AS faixas,
     count(DISTINCT r.data) AS dias_com_escuta,
     round(sum(r.ms_played) / 60000.0 / count(DISTINCT r.data), 1) AS minutos_por_dia_ativo,
     round(avg(CASE WHEN r.pulou THEN 1.0 ELSE 0.0 END)

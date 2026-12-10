@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import {
   DIAS_SEMANA,
   DIAS_SEMANA_LONGOS,
+  fmtInteiro,
   fmtMinutos,
   fmtPct,
   matrizCalor,
@@ -96,7 +97,7 @@ export function MapaCalor({
                   <td>{h} h</td>
                   {matriz.map((linha, d) => (
                     <td key={DIAS_SEMANA[d]} className="num">
-                      {Math.round(linha[h])}
+                      {fmtInteiro(Math.round(linha[h]))}
                     </td>
                   ))}
                 </tr>
