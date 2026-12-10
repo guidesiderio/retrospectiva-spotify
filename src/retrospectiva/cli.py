@@ -1,9 +1,10 @@
-"""Linha de comando: `retrospectiva gerar | sintetico | demo`."""
+"""Linha de comando: `retrospectiva gerar | sintetico | demo | privado`."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 import time
 import zipfile
@@ -13,6 +14,13 @@ from pathlib import Path
 from retrospectiva import FUSO_PADRAO, __version__
 from retrospectiva.analises import rodar_todas
 from retrospectiva.ingestao import carregar, exportar_parquet
+from retrospectiva.privado import (
+    DESTINO_PADRAO,
+    DIST_PADRAO,
+    construir_site,
+    montar_site_privado,
+    servir,
+)
 from retrospectiva.sintetico import gerar_zip
 
 MARCADOR_SINTETICO = "LEIA-ME-SINTETICO.txt"
@@ -20,6 +28,7 @@ SAIDA_PADRAO = Path("saida/retrospectiva.json")
 PARQUET_PADRAO = Path("data/processado/reproducoes.parquet")
 ZIP_EXEMPLO = Path("data/exemplo/my_spotify_data.zip")
 JSON_SITE = Path("site/public/dados/retrospectiva.json")
+JSON_PRIVADO = Path("privado/retrospectiva.json")
 
 
 def eh_sintetico(entrada: Path) -> bool:
@@ -87,7 +96,29 @@ def _parser() -> argparse.ArgumentParser:
     d = sub.add_parser("demo", help="gera os dados sintéticos e o JSON de demonstração do site")
     d.add_argument("--saida", type=Path, default=JSON_SITE, help=f"padrão: {JSON_SITE}")
     d.add_argument("--seed", type=int, default=42)
+    v = sub.add_parser(
+        "privado",
+        help="gera o JSON real e monta o site só nesta máquina (nada é publicado)",
+    )
+    v.add_argument("--entrada", type=Path, required=True, help="my_spotify_data.zip ou a pasta")
+    v.add_argument("--destino", type=Path, default=DESTINO_PADRAO, help=f"padrão: {DESTINO_PADRAO}")
+    v.add_argument("--porta", type=int, default=8000, help="porta local (padrão: 8000)")
+    v.add_argument("--fuso", default=FUSO_PADRAO, help=f"fuso horário (padrão: {FUSO_PADRAO})")
+    v.add_argument("--sem-build", action="store_true", help="usa o site/dist que já existe")
+    v.add_argument("--sem-servir", action="store_true", help="só monta a pasta, sem servidor")
+    v.add_argument("--dist", type=Path, default=DIST_PADRAO, help=argparse.SUPPRESS)
     return p
+
+
+def privado(args: argparse.Namespace) -> Path:
+    json_real = args.destino.parent / JSON_PRIVADO.name
+    gerar(args.entrada, json_real, PARQUET_PADRAO, args.fuso)
+    dist = args.dist if args.sem_build else construir_site()
+    destino = montar_site_privado(json_real, dist, args.destino)
+    print(f"Site privado montado em {destino}")
+    if not args.sem_servir:
+        servir(destino, args.porta)
+    return destino
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -102,7 +133,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.comando == "demo":
             zip_demo = gerar_zip(ZIP_EXEMPLO, seed=args.seed)
             gerar(zip_demo, args.saida, PARQUET_PADRAO)
-    except (FileNotFoundError, ValueError) as erro:
+        elif args.comando == "privado":
+            privado(args)
+    except (FileNotFoundError, ValueError, subprocess.CalledProcessError) as erro:
         print(f"Erro: {erro}", file=sys.stderr)
         return 1
     return 0
