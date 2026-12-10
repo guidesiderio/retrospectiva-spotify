@@ -21,13 +21,13 @@ Python 3.12 + uv, DuckDB, gerador de dados sintéticos realista (gostos que muda
 - [x] Ingestão: aceita o zip ou a pasta do Spotify, lê todos os arquivos, normaliza fuso horário, separa música de podcast, grava Parquet; testes.
 - [x] Análises em SQL no DuckDB (arquivos em `sql/`), com testes nos dados sintéticos: top artistas e músicas por ano, horas ouvidas por ano e mês, mapa de calor dia da semana × hora, "músicas que voltaram" (intervalo grande entre reproduções), artista de cada fase da vida, taxa de pulo por artista, primeira vez que ouviu cada artista favorito, sessões de escuta (gaps de 30 min), plataformas usadas, podcasts.
 - [x] CLI `retrospectiva gerar --entrada <zip>` que roda tudo e exporta JSON para o site.
-- [ ] Site da retrospectiva: narrativa ano a ano, gráficos, cartões compartilháveis; funciona com o JSON exportado.
-- [ ] Deploy na Vercel com os dados sintéticos (deixar claro na página que é uma demonstração).
-- [ ] README completo e `PENDENCIAS-PARA-VOCE.md` com o passo a passo para pedir o histórico estendido (Spotify → Conta → Privacidade → "Histórico de streaming estendido") e para rodar com o arquivo real quando chegar.
+- [x] Site da retrospectiva: narrativa ano a ano, gráficos, cartões compartilháveis; funciona com o JSON exportado.
+- [x] Deploy na Vercel com os dados sintéticos (deixar claro na página que é uma demonstração).
+- [x] README completo e `PENDENCIAS-PARA-VOCE.md` com o passo a passo para pedir o histórico estendido (Spotify → Conta → Privacidade → "Histórico de streaming estendido") e para rodar com o arquivo real quando chegar.
 
 ## Extras
 
-- [ ] Modo "privado": gerar o site localmente com os dados reais sem publicar.
+- [x] Modo "privado": gerar o site localmente com os dados reais sem publicar.
 - [ ] Enriquecimento opcional com gêneros via API do Spotify (só se não exigir conta nova; senão registrar como ideia).
 
 ## Melhorias futuras
