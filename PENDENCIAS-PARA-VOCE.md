@@ -2,21 +2,13 @@
 
 Só o que depende dele, com passo a passo. Itens resolvidos saem daqui.
 
-## 1. Pedir o histórico de streaming estendido ao Spotify
+## 1. Aguardar o histórico de streaming estendido do Spotify
 
-**Por quê:** o projeto inteiro roda com dados sintéticos; a retrospectiva de verdade precisa do
-seu arquivo, e só o dono da conta pode pedi-lo. O Spotify avisa que leva **até 30 dias** (costuma
-chegar antes), então vale pedir já.
+**Pedido feito em 2026-12-10.** O Spotify fala em até 30 dias, ou seja, até por volta de 2027-01-09.
 
-1. No navegador do computador, entre em https://www.spotify.com/br-pt/account/privacy/ (ou:
-   spotify.com → foto do perfil → **Conta** → **Privacidade da conta**).
-2. Role até **"Baixar seus dados"**.
-3. Marque só **"Histórico de streaming estendido"** (o pacote "Dados da conta" é outro e traz só
-   o último ano).
-4. Clique em **"Solicitar dados"** e depois abra o e-mail de confirmação do Spotify e clique no
-   link. Sem esse clique o pedido não anda.
-5. Quando chegar o e-mail "seus dados estão prontos", baixe o `my_spotify_data.zip` (o link expira
-   em cerca de 14 dias).
+- Se não tiver chegado um e-mail de confirmação do pedido, procure no spam e clique no link: sem esse clique o pedido não anda.
+- Quando chegar o e-mail "seus dados estão prontos", baixe o `my_spotify_data.zip`. O link expira em cerca de 14 dias.
+- Depois siga o item 2.
 
 ## 2. Rodar com o arquivo real quando ele chegar
 
