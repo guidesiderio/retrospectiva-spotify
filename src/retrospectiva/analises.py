@@ -24,6 +24,7 @@ ANALISES = [
     "resumo_por_ano",
     "horas_por_mes",
     "top_artistas_ano",
+    "artistas_por_ano",
     "top_musicas_ano",
     "top_artistas_geral",
     "top_musicas_geral",

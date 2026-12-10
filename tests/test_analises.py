@@ -93,6 +93,23 @@ def test_top_artistas_e_musicas(con_manual):
     assert musicas[0]["faixa"] == "A1" and musicas[0]["escutas"] == 4
 
 
+def test_artistas_por_ano_estende_o_top_10(con_manual, resultado_sintetico):
+    amplo = rodar(con_manual, "artistas_por_ano")
+    de_2019 = [(t["posicao"], t["artista"]) for t in amplo if t["ano"] == 2019]
+    assert de_2019 == [(1, "Beto"), (2, "Ana")]
+    assert {"ano", "posicao", "artista", "escutas", "horas"} <= set(amplo[0])
+
+    amplo = resultado_sintetico["artistas_por_ano"]
+    top10 = resultado_sintetico["top_artistas_ano"]
+    for ano in {t["ano"] for t in top10}:
+        do_ano = [a for a in amplo if a["ano"] == ano]
+        assert 10 < len(do_ano) <= 50
+        assert [a["posicao"] for a in do_ano] == list(range(1, len(do_ano) + 1))
+        # Os 10 primeiros são os mesmos do top 10 (que arredonda as horas em uma casa).
+        dez = [(t["artista"], t["escutas"]) for t in top10 if t["ano"] == ano]
+        assert [(a["artista"], a["escutas"]) for a in do_ano[:10]] == dez
+
+
 def test_sessoes(con_manual):
     por_ano = {s["ano"]: s for s in rodar(con_manual, "sessoes_por_ano")}
     # 2019: sessão de 4 faixas, sessão das 14h, dia 100 e 1º de agosto.
