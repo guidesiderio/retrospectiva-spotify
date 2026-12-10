@@ -1,0 +1,351 @@
+// Lógica pura do site: validação do JSON, formatação em pt-BR e derivações para os gráficos.
+import type {
+  Analises,
+  CelulaCalor,
+  Fase,
+  HorasMes,
+  PlataformaAno,
+  PuloArtista,
+  Retrospectiva,
+} from './tipos'
+
+const ANALISES_OBRIGATORIAS: (keyof Analises)[] = [
+  'resumo_geral',
+  'resumo_por_ano',
+  'horas_por_mes',
+  'top_artistas_ano',
+  'top_musicas_ano',
+  'mapa_calor',
+]
+
+/** Confere o mínimo do formato e devolve a retrospectiva tipada (ou lança erro em português). */
+export function validarRetrospectiva(bruto: unknown): Retrospectiva {
+  if (typeof bruto !== 'object' || bruto === null) {
+    throw new Error('O arquivo não é um JSON de objeto.')
+  }
+  const obj = bruto as Record<string, unknown>
+  const analises = obj.analises as Record<string, unknown> | undefined
+  if (typeof obj.meta !== 'object' || obj.meta === null || typeof analises !== 'object') {
+    throw new Error('Faltam as chaves "meta" e "analises": gere o arquivo com `retrospectiva gerar`.')
+  }
+  const faltando = ANALISES_OBRIGATORIAS.filter((k) => !Array.isArray(analises[k]))
+  if (faltando.length > 0) {
+    throw new Error(`Faltam análises no arquivo: ${faltando.join(', ')}.`)
+  }
+  if ((analises.resumo_geral as unknown[]).length === 0) {
+    throw new Error('O arquivo não tem nenhuma escuta.')
+  }
+  // Análises opcionais ausentes viram listas vazias, para o site não quebrar com versões antigas.
+  const chaves: (keyof Analises)[] = [
+    ...ANALISES_OBRIGATORIAS,
+    'top_artistas_geral',
+    'top_musicas_geral',
+    'musicas_que_voltaram',
+    'fases',
+    'taxa_pulo_artista',
+    'primeira_vez_favoritos',
+    'sessoes_por_ano',
+    'maiores_sessoes',
+    'plataformas',
+    'podcasts',
+    'estacoes',
+    'descobertas',
+  ]
+  const completas = Object.fromEntries(
+    chaves.map((k) => [k, Array.isArray(analises[k]) ? analises[k] : []]),
+  ) as unknown as Analises
+  return { meta: obj.meta as Retrospectiva['meta'], analises: completas }
+}
+
+// ---------- formatação ----------
+
+const inteiro = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 })
+const umaCasa = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
+
+export const fmtInteiro = (n: number) => inteiro.format(n)
+export const fmtDecimal = (n: number) => umaCasa.format(n)
+export const fmtPct = (fracao: number) => `${umaCasa.format(fracao * 100)}%`
+
+/** 95.5 → "95 h 30 min"; 0.75 → "45 min"; 1000 → "1.000 h". */
+export function fmtHoras(horas: number): string {
+  if (horas >= 100) return `${inteiro.format(Math.round(horas))} h`
+  const totalMin = Math.round(horas * 60)
+  const h = Math.floor(totalMin / 60)
+  const m = totalMin % 60
+  if (h === 0) return `${m} min`
+  if (m === 0) return `${inteiro.format(h)} h`
+  return `${h} h ${String(m).padStart(2, '0')} min`
+}
+
+/** Minutos (ex.: 83.4) → "1 h 23 min". */
+export const fmtMinutos = (min: number) => fmtHoras(min / 60)
+
+export const MESES = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+]
+export const MESES_CURTOS = MESES.map((m) => m.slice(0, 3))
+export const DIAS_SEMANA = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']
+export const DIAS_SEMANA_LONGOS = [
+  'segunda',
+  'terça',
+  'quarta',
+  'quinta',
+  'sexta',
+  'sábado',
+  'domingo',
+]
+
+/** "2016-03-01" ou "2016-03-01T17:34:38" → "1 de março de 2016" (sem conversão de fuso). */
+export function fmtData(iso: string, curto = false): string {
+  const [a, m, d] = iso.slice(0, 10).split('-').map(Number)
+  const mes = curto ? MESES_CURTOS[m - 1] : MESES[m - 1]
+  return `${d} de ${mes} de ${a}`
+}
+
+/** "2016-03-01T17:34:38" → "17h34". */
+export function fmtHora(iso: string): string {
+  const hhmm = iso.slice(11, 16)
+  return hhmm ? hhmm.replace(':', 'h') : ''
+}
+
+export const fmtSemestre = (ano: number, semestre: number) => `${ano}.${semestre}`
+
+/** Plural simples: plural(1, 'artista') → "1 artista"; plural(3, 'artista') → "3 artistas". */
+export function plural(n: number, singular: string, pluralForma = `${singular}s`): string {
+  return `${fmtInteiro(n)} ${n === 1 ? singular : pluralForma}`
+}
+
+// ---------- derivações ----------
+
+export function filtrarAno<T extends { ano: number }>(linhas: T[], ano: number): T[] {
+  return linhas.filter((l) => l.ano === ano)
+}
+
+export function anosDisponiveis(analises: Analises): number[] {
+  return [...new Set(analises.resumo_por_ano.map((r) => r.ano))].sort((a, b) => a - b)
+}
+
+/** Matriz 7×24 (segunda a domingo × 0 a 23 h) com os minutos; `ano = null` soma a vida inteira. */
+export function matrizCalor(
+  celulas: CelulaCalor[],
+  ano: number | null,
+): { matriz: number[][]; maximo: number; total: number } {
+  const matriz = Array.from({ length: 7 }, () => new Array<number>(24).fill(0))
+  let maximo = 0
+  let total = 0
+  for (const c of celulas) {
+    if (c.ano !== ano) continue
+    const linha = matriz[c.dia_semana - 1]
+    if (!linha || c.hora < 0 || c.hora > 23) continue
+    linha[c.hora] += c.minutos
+  }
+  for (const linha of matriz) {
+    for (const v of linha) {
+      maximo = Math.max(maximo, v)
+      total += v
+    }
+  }
+  return { matriz, maximo, total }
+}
+
+/** O pico do mapa de calor: dia e hora com mais minutos. */
+export function picoCalor(matriz: number[][]): { dia: number; hora: number; minutos: number } {
+  let pico = { dia: 0, hora: 0, minutos: -1 }
+  matriz.forEach((linha, dia) =>
+    linha.forEach((minutos, hora) => {
+      if (minutos > pico.minutos) pico = { dia, hora, minutos }
+    }),
+  )
+  return pico
+}
+
+/** Meses em sequência, preenchendo com zero os meses sem escuta entre o primeiro e o último. */
+export function serieMensal(linhas: HorasMes[]): HorasMes[] {
+  if (linhas.length === 0) return []
+  const chave = (a: number, m: number) => a * 12 + (m - 1)
+  const mapa = new Map(linhas.map((l) => [chave(l.ano, l.mes), l]))
+  const chaves = [...mapa.keys()]
+  const inicio = Math.min(...chaves)
+  const fim = Math.max(...chaves)
+  const serie: HorasMes[] = []
+  for (let k = inicio; k <= fim; k++) {
+    const ano = Math.floor(k / 12)
+    const mes = (k % 12) + 1
+    serie.push(mapa.get(k) ?? { ano, mes, horas: 0, horas_musica: 0, horas_podcast: 0 })
+  }
+  return serie
+}
+
+/** Índice do semestre na linha do tempo das fases (0 = primeiro semestre do primeiro ano). */
+export function indiceSemestre(ano: number, semestre: number, anoBase: number): number {
+  return (ano - anoBase) * 2 + (semestre - 1)
+}
+
+export function limitesFases(fases: Fase[]): { anoBase: number; totalSemestres: number } {
+  if (fases.length === 0) return { anoBase: 0, totalSemestres: 0 }
+  const anoBase = Math.min(...fases.map((f) => f.ano_inicio))
+  const ultimo = Math.max(...fases.map((f) => indiceSemestre(f.ano_fim, f.semestre_fim, anoBase)))
+  return { anoBase, totalSemestres: ultimo + 1 }
+}
+
+/** Plataformas na ordem de horas totais (a cor segue a plataforma, não a posição no ano). */
+export function ordemPlataformas(linhas: PlataformaAno[]): string[] {
+  const total = new Map<string, number>()
+  for (const l of linhas) total.set(l.plataforma, (total.get(l.plataforma) ?? 0) + l.horas)
+  return [...total.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([p]) => p)
+}
+
+/** Artistas que mais e menos pulam, só entre quem tem reproduções suficientes. */
+export function extremosPulo(
+  linhas: PuloArtista[],
+  minimo = 100,
+  n = 5,
+): { mais: PuloArtista[]; menos: PuloArtista[] } {
+  const elegiveis = linhas.filter((l) => l.reproducoes >= minimo)
+  const ordenados = [...elegiveis].sort(
+    (a, b) => b.taxa_pulo - a.taxa_pulo || a.artista.localeCompare(b.artista),
+  )
+  const menos = ordenados.slice(-n).reverse()
+  const mais = ordenados.slice(0, Math.min(n, Math.max(0, ordenados.length - menos.length)))
+  return { mais, menos }
+}
+
+/** Variação percentual entre dois valores; null se não houver base. */
+export function variacao(atual: number, anterior: number | undefined): number | null {
+  if (anterior === undefined || anterior <= 0) return null
+  return atual / anterior - 1
+}
+
+/** O parágrafo que abre o capítulo de cada ano. */
+export function fraseDoAno(analises: Analises, ano: number): string {
+  const resumo = analises.resumo_por_ano.find((r) => r.ano === ano)
+  if (!resumo) return `Nenhuma escuta registrada em ${ano}.`
+  const anterior = analises.resumo_por_ano.find((r) => r.ano === ano - 1)
+  const artista = analises.top_artistas_ano.find((r) => r.ano === ano && r.posicao === 1)
+  const musica = analises.top_musicas_ano.find((r) => r.ano === ano && r.posicao === 1)
+
+  const partes: string[] = []
+  let abertura = `Em ${ano} foram ${fmtHoras(resumo.horas)} de escuta`
+  const v = variacao(resumo.horas, anterior?.horas)
+  if (v !== null && Math.abs(v) >= 0.05) {
+    abertura += `, ${fmtPct(Math.abs(v))} ${v > 0 ? 'a mais' : 'a menos'} que em ${ano - 1}`
+  }
+  partes.push(`${abertura}.`)
+  if (artista) {
+    partes.push(
+      `${artista.artista} foi quem mais tocou, com ${plural(artista.escutas, 'escuta')}.`,
+    )
+  }
+  if (musica) {
+    partes.push(`A música do ano foi “${musica.faixa}”, de ${musica.artista}.`)
+  }
+  if (resumo.artistas_novos > 0) {
+    partes.push(
+      `${plural(resumo.artistas_novos, 'artista novo', 'artistas novos')} ${
+        resumo.artistas_novos === 1 ? 'apareceu' : 'apareceram'
+      } pela primeira vez.`,
+    )
+  }
+  return partes.join(' ')
+}
+
+/** Dados do cartão compartilhável de um ano (ou da vida inteira, com `ano = null`). */
+export interface DadosCartao {
+  titulo: string
+  subtitulo: string
+  numero: string
+  rotuloNumero: string
+  destaques: { rotulo: string; valor: string }[]
+  lista: { rotulo: string; itens: string[] }
+  demonstracao: boolean
+}
+
+export function dadosCartao(ret: Retrospectiva, ano: number | null): DadosCartao {
+  const a = ret.analises
+  const demonstracao = ret.meta.demonstracao
+  if (ano === null) {
+    const g = a.resumo_geral[0]
+    const musica = a.top_musicas_geral[0]
+    return {
+      titulo: 'A vida inteira',
+      subtitulo: `${g.primeiro_dia.slice(0, 4)}–${g.ultimo_dia.slice(0, 4)}`,
+      numero: fmtInteiro(Math.round(g.horas)),
+      rotuloNumero: 'horas de escuta',
+      destaques: [
+        { rotulo: 'Escutas', valor: fmtInteiro(g.escutas) },
+        { rotulo: 'Artistas', valor: fmtInteiro(g.artistas) },
+        { rotulo: 'Música mais tocada', valor: musica ? musica.faixa : '—' },
+      ],
+      lista: {
+        rotulo: 'Artistas da vida',
+        itens: a.top_artistas_geral.slice(0, 5).map((r) => r.artista),
+      },
+      demonstracao,
+    }
+  }
+  const resumo = a.resumo_por_ano.find((r) => r.ano === ano)
+  const musica = a.top_musicas_ano.find((r) => r.ano === ano && r.posicao === 1)
+  const descoberta = a.descobertas.find((r) => r.ano === ano && r.posicao === 1)
+  return {
+    titulo: String(ano),
+    subtitulo: 'o ano em música',
+    numero: fmtInteiro(Math.round(resumo?.horas ?? 0)),
+    rotuloNumero: 'horas de escuta',
+    destaques: [
+      { rotulo: 'Música do ano', valor: musica ? musica.faixa : '—' },
+      descoberta
+        ? { rotulo: 'Descoberta do ano', valor: descoberta.artista }
+        : { rotulo: 'Escutas', valor: fmtInteiro(resumo?.escutas ?? 0) },
+      { rotulo: 'Artistas', valor: fmtInteiro(resumo?.artistas ?? 0) },
+    ],
+    lista: {
+      rotulo: 'Mais ouvidos',
+      itens: filtrarAno(a.top_artistas_ano, ano)
+        .sort((x, y) => x.posicao - y.posicao)
+        .slice(0, 5)
+        .map((r) => r.artista),
+    },
+    demonstracao,
+  }
+}
+
+/** Quebra um texto em linhas que cabem em `largura`, usando a função de medida do canvas. */
+export function quebrarLinhas(
+  texto: string,
+  largura: number,
+  medir: (s: string) => number,
+  maxLinhas = 2,
+): string[] {
+  const palavras = texto.split(/\s+/).filter(Boolean)
+  const linhas: string[] = []
+  let atual = ''
+  for (const p of palavras) {
+    const tentativa = atual ? `${atual} ${p}` : p
+    if (medir(tentativa) <= largura || !atual) {
+      atual = tentativa
+    } else {
+      linhas.push(atual)
+      atual = p
+    }
+  }
+  if (atual) linhas.push(atual)
+  if (linhas.length <= maxLinhas) return linhas
+  const cortadas = linhas.slice(0, maxLinhas)
+  let ultima = cortadas[maxLinhas - 1]
+  while (ultima.length > 1 && medir(`${ultima}…`) > largura) ultima = ultima.slice(0, -1).trimEnd()
+  cortadas[maxLinhas - 1] = `${ultima}…`
+  return cortadas
+}

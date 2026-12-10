@@ -31,3 +31,21 @@ Formato: data, decisão, motivo, alternativas consideradas.
 ## 2026-12-09 — DuckDB 2.0
 
 - O pacote instalado é o DuckDB 2.0.1. Na API Python 2.0, relações não têm mais `fetchone()`; use `con.sql(...).fetchall()` ou `con.execute(...).fetchone()` sem deixar resultados pendentes na conexão.
+
+## 2026-12-09 — Site: Vite 8 + React 19 + TypeScript 7, lint com oxlint
+
+- **Decisão:** o site em `site/` usa o template atual do Vite (React + TS), que já vem com TypeScript 7 e `oxlint`. O lint é `oxlint --deny-warnings` em vez de ESLint.
+- **Motivo:** o `typescript-eslint` 8.75 aceita só TypeScript `<6.1`; instalar ESLint obrigaria a rebaixar o TypeScript do template. O oxlint cobre as regras de hooks do React e roda em milissegundos.
+- **Alternativas:** ESLint com TypeScript 5.x (versão mais velha só para caber no linter); Biome.
+
+## 2026-12-09 — Gráficos sem biblioteca e cartões em canvas
+
+- **Decisão:** os gráficos (barras mensais, mapa de calor, fases, plataformas) são HTML/CSS com grid, sem biblioteca de gráficos; os cartões compartilháveis são desenhados à mão num `<canvas>` 1080 × 1350 e exportados como PNG (com `navigator.share` quando o navegador aceita arquivos).
+- **Motivo:** os gráficos são simples, o visual de "encarte de disco" pede controle fino de tipografia, e o bundle fica em ~80 kB gzip. Desenhar o cartão no canvas evita dependências como `html-to-image` e garante o mesmo resultado em qualquer tema.
+- **Cores:** as 6 cores das plataformas são a paleta categórica de referência da skill de visualização, validada no fundo de papel (`#f2ebdd`) e no escuro (`#14120f`); no claro, 4 delas ficam abaixo de 3:1 de contraste, por isso há legenda com nome, dica no hover e tabela.
+- **Alternativas:** Recharts/visx (mais peso, visual genérico); `html-to-image` para o cartão (depende de fontes e do tema da página).
+
+## 2026-12-09 — Abrir o JSON no navegador ("modo privado" leve)
+
+- **Decisão:** o site aceita arrastar ou escolher um `retrospectiva.json`; o arquivo é lido com `File.text()` e nunca é enviado.
+- **Motivo:** permite ver a retrospectiva real usando o site publicado com dados de exemplo, sem subir dado pessoal para lugar nenhum.

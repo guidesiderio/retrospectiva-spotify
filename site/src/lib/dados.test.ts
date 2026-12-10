@@ -1,0 +1,218 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import {
+  dadosCartao,
+  extremosPulo,
+  fmtData,
+  fmtHora,
+  fmtHoras,
+  fraseDoAno,
+  limitesFases,
+  matrizCalor,
+  ordemPlataformas,
+  picoCalor,
+  plural,
+  quebrarLinhas,
+  serieMensal,
+  validarRetrospectiva,
+  variacao,
+} from './dados'
+import type { Analises, CelulaCalor, Retrospectiva } from './tipos'
+
+const demo = validarRetrospectiva(
+  JSON.parse(readFileSync(new URL('../../public/dados/retrospectiva.json', import.meta.url), 'utf-8')),
+)
+
+function analisesVazias(): Analises {
+  return {
+    resumo_geral: [],
+    resumo_por_ano: [],
+    horas_por_mes: [],
+    top_artistas_ano: [],
+    top_musicas_ano: [],
+    top_artistas_geral: [],
+    top_musicas_geral: [],
+    mapa_calor: [],
+    musicas_que_voltaram: [],
+    fases: [],
+    taxa_pulo_artista: [],
+    primeira_vez_favoritos: [],
+    sessoes_por_ano: [],
+    maiores_sessoes: [],
+    plataformas: [],
+    podcasts: [],
+    estacoes: [],
+    descobertas: [],
+  }
+}
+
+describe('validarRetrospectiva', () => {
+  it('aceita o JSON de demonstração', () => {
+    expect(demo.meta.demonstracao).toBe(true)
+    expect(demo.analises.resumo_por_ano.length).toBeGreaterThan(5)
+  })
+
+  it('recusa objetos sem meta ou análises', () => {
+    expect(() => validarRetrospectiva(null)).toThrow(/não é um JSON/)
+    expect(() => validarRetrospectiva({ meta: {} })).toThrow(/Faltam as chaves/)
+  })
+
+  it('aponta as análises obrigatórias ausentes', () => {
+    expect(() => validarRetrospectiva({ meta: {}, analises: { resumo_geral: [] } })).toThrow(
+      /resumo_por_ano/,
+    )
+  })
+
+  it('preenche análises opcionais ausentes com lista vazia', () => {
+    const a = analisesVazias() as unknown as Record<string, unknown>
+    a.resumo_geral = [{ horas: 1 }]
+    delete a.podcasts
+    const r = validarRetrospectiva({ meta: { demonstracao: false }, analises: a })
+    expect(r.analises.podcasts).toEqual([])
+  })
+})
+
+describe('formatação', () => {
+  it('horas em h e min', () => {
+    expect(fmtHoras(0.75)).toBe('45 min')
+    expect(fmtHoras(2)).toBe('2 h')
+    expect(fmtHoras(1.5)).toBe('1 h 30 min')
+    expect(fmtHoras(1234.4)).toBe('1.234 h')
+    expect(fmtHoras(647.6)).toBe('648 h')
+  })
+
+  it('datas sem mexer no fuso', () => {
+    expect(fmtData('2016-03-01')).toBe('1 de março de 2016')
+    expect(fmtData('2024-12-31T23:59:00', true)).toBe('31 de dez de 2024')
+    expect(fmtHora('2016-03-01T07:05:00')).toBe('07h05')
+  })
+
+  it('plural', () => {
+    expect(plural(1, 'escuta')).toBe('1 escuta')
+    expect(plural(2000, 'escuta')).toBe('2.000 escutas')
+    expect(plural(2, 'artista novo', 'artistas novos')).toBe('2 artistas novos')
+  })
+
+  it('variação', () => {
+    expect(variacao(150, 100)).toBeCloseTo(0.5)
+    expect(variacao(10, undefined)).toBeNull()
+    expect(variacao(10, 0)).toBeNull()
+  })
+})
+
+describe('mapa de calor', () => {
+  const celulas: CelulaCalor[] = [
+    { ano: null, dia_semana: 1, hora: 8, minutos: 30 },
+    { ano: null, dia_semana: 7, hora: 23, minutos: 90 },
+    { ano: 2020, dia_semana: 3, hora: 12, minutos: 15 },
+  ]
+
+  it('monta a matriz 7×24 da vida inteira', () => {
+    const { matriz, maximo, total } = matrizCalor(celulas, null)
+    expect(matriz).toHaveLength(7)
+    expect(matriz[0]).toHaveLength(24)
+    expect(matriz[0][8]).toBe(30)
+    expect(matriz[6][23]).toBe(90)
+    expect(maximo).toBe(90)
+    expect(total).toBe(120)
+    expect(picoCalor(matriz)).toEqual({ dia: 6, hora: 23, minutos: 90 })
+  })
+
+  it('filtra por ano', () => {
+    const { matriz, total } = matrizCalor(celulas, 2020)
+    expect(total).toBe(15)
+    expect(matriz[2][12]).toBe(15)
+  })
+
+  it('a soma de cada ano bate com o total da vida inteira na demonstração', () => {
+    const vida = matrizCalor(demo.analises.mapa_calor, null).total
+    const anos = demo.analises.resumo_por_ano.reduce(
+      (s, r) => s + matrizCalor(demo.analises.mapa_calor, r.ano).total,
+      0,
+    )
+    expect(anos).toBeCloseTo(vida, -1)
+  })
+})
+
+describe('serieMensal', () => {
+  it('preenche meses vazios com zero e atravessa a virada do ano', () => {
+    const serie = serieMensal([
+      { ano: 2020, mes: 11, horas: 1, horas_musica: 1, horas_podcast: 0 },
+      { ano: 2021, mes: 2, horas: 3, horas_musica: 3, horas_podcast: 0 },
+    ])
+    expect(serie.map((s) => `${s.ano}-${s.mes}:${s.horas}`)).toEqual([
+      '2020-11:1',
+      '2020-12:0',
+      '2021-1:0',
+      '2021-2:3',
+    ])
+  })
+
+  it('lista vazia continua vazia', () => {
+    expect(serieMensal([])).toEqual([])
+  })
+})
+
+describe('fases, plataformas e pulos', () => {
+  it('limites das fases em semestres', () => {
+    const { anoBase, totalSemestres } = limitesFases(demo.analises.fases)
+    expect(anoBase).toBe(2016)
+    expect(totalSemestres).toBe(22)
+  })
+
+  it('ordem fixa de plataformas por horas totais', () => {
+    const ordem = ordemPlataformas([
+      { ano: 2020, plataforma: 'Web', horas: 5, participacao: 0.5 },
+      { ano: 2020, plataforma: 'Android', horas: 5, participacao: 0.5 },
+      { ano: 2021, plataforma: 'Web', horas: 1, participacao: 1 },
+    ])
+    expect(ordem).toEqual(['Web', 'Android'])
+  })
+
+  it('extremos de pulo ignoram artistas com poucas reproduções e não se repetem', () => {
+    const linhas = [
+      { artista: 'A', reproducoes: 500, pulos: 400, taxa_pulo: 0.8 },
+      { artista: 'B', reproducoes: 500, pulos: 50, taxa_pulo: 0.1 },
+      { artista: 'C', reproducoes: 10, pulos: 10, taxa_pulo: 1 },
+      { artista: 'D', reproducoes: 300, pulos: 90, taxa_pulo: 0.3 },
+    ]
+    const { mais, menos } = extremosPulo(linhas, 100, 2)
+    expect(menos.map((l) => l.artista)).toEqual(['B', 'D'])
+    expect(mais.map((l) => l.artista)).toEqual(['A'])
+  })
+})
+
+describe('textos', () => {
+  it('frase do ano cita artista, música e comparação', () => {
+    const ano = demo.analises.resumo_por_ano[3].ano
+    const frase = fraseDoAno(demo.analises, ano)
+    const artista = demo.analises.top_artistas_ano.find((r) => r.ano === ano && r.posicao === 1)
+    expect(frase).toContain(`Em ${ano} foram`)
+    expect(frase).toContain(artista?.artista ?? '???')
+    expect(frase).toMatch(/A música do ano foi “.+”/)
+  })
+
+  it('frase de ano sem dados', () => {
+    expect(fraseDoAno(analisesVazias(), 1999)).toBe('Nenhuma escuta registrada em 1999.')
+  })
+
+  it('cartão do ano e da vida inteira', () => {
+    const ano = demo.analises.resumo_por_ano.at(-1)?.ano ?? 0
+    const c = dadosCartao(demo, ano)
+    expect(c.titulo).toBe(String(ano))
+    expect(c.lista.itens).toHaveLength(5)
+    expect(c.demonstracao).toBe(true)
+    const vida = dadosCartao(demo as Retrospectiva, null)
+    expect(vida.titulo).toBe('A vida inteira')
+    expect(vida.lista.itens[0]).toBe(demo.analises.top_artistas_geral[0].artista)
+  })
+
+  it('quebra linhas com reticências quando passa do limite', () => {
+    const medir = (s: string) => s.length
+    expect(quebrarLinhas('um dois três', 20, medir)).toEqual(['um dois três'])
+    expect(quebrarLinhas('um dois três', 7, medir)).toEqual(['um dois', 'três'])
+    const cortado = quebrarLinhas('aaaa bbbb cccc dddd', 4, medir, 2)
+    expect(cortado).toEqual(['aaaa', 'bbb…'])
+    expect(medir(cortado[1])).toBeLessThanOrEqual(4)
+  })
+})
