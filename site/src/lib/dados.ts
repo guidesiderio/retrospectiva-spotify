@@ -3,12 +3,16 @@ import type {
   Analises,
   CelulaCalor,
   CoberturaGenero,
+  ComparacaoWrapped,
   Fase,
   GeneroAno,
   HorasMes,
   PlataformaAno,
+  MusicaQueVoltou,
   PuloArtista,
   Retrospectiva,
+  TipoWrapped,
+  WrappedRecalculado,
 } from './tipos'
 
 const ANALISES_OBRIGATORIAS: (keyof Analises)[] = [
@@ -69,10 +73,29 @@ export function validarRetrospectiva(bruto: unknown): Retrospectiva {
     'generos_por_ano',
     'generos_geral',
     'cobertura_generos',
+    'wrapped_recalculado',
+    'wrapped_minutos',
+    'comparacao_wrapped',
+    'comparacao_wrapped_minutos',
   ]
   const completas = Object.fromEntries(
     chaves.map((k) => [k, Array.isArray(analises[k]) ? analises[k] : []]),
   ) as unknown as Analises
+  // Campos novos dentro de análises antigas: a URI da faixa pode faltar.
+  completas.musicas_que_voltaram = completas.musicas_que_voltaram.map((m) => ({
+    ...m,
+    faixa_uri: typeof m.faixa_uri === 'string' ? m.faixa_uri : null,
+  }))
+  const ehTipo = (t: unknown) => t === 'artista' || t === 'musica'
+  completas.wrapped_recalculado = completas.wrapped_recalculado.filter(
+    (r) => Number.isFinite(r.ano) && Number.isFinite(r.posicao) && ehTipo(r.tipo),
+  )
+  completas.comparacao_wrapped = completas.comparacao_wrapped
+    .filter((r) => Number.isFinite(r.ano) && Number.isFinite(r.posicao_oficial) && ehTipo(r.tipo))
+    .map((r) => ({
+      ...r,
+      posicao_recalculada: Number.isFinite(r.posicao_recalculada) ? r.posicao_recalculada : null,
+    }))
   const m = obj.meta as Record<string, unknown>
   const meta: Retrospectiva['meta'] = {
     versao: typeof m.versao === 'string' ? m.versao : '?',
@@ -80,8 +103,25 @@ export function validarRetrospectiva(bruto: unknown): Retrospectiva {
     fuso: typeof m.fuso === 'string' ? m.fuso : 'America/Fortaleza',
     demonstracao: m.demonstracao === true,
     generos: lerMetaGeneros(m.generos),
+    wrapped: lerMetaWrapped(m.wrapped),
+    wrapped_fim: ehDiaMes(m.wrapped_fim) ? m.wrapped_fim : FIM_WRAPPED_PADRAO,
   }
   return { meta, analises: completas }
+}
+
+/** Fim padrão da janela do Wrapped recalculado (o Spotify não divulga o corte). */
+export const FIM_WRAPPED_PADRAO = '11-15'
+
+const ehDiaMes = (v: unknown): v is string => typeof v === 'string' && /^\d{2}-\d{2}$/.test(v)
+
+function lerMetaWrapped(bruto: unknown): Retrospectiva['meta']['wrapped'] {
+  if (typeof bruto !== 'object' || bruto === null) return null
+  const w = bruto as Record<string, unknown>
+  return {
+    fonte: typeof w.fonte === 'string' ? w.fonte : '?',
+    anos: Array.isArray(w.anos) ? w.anos.filter((a): a is number => Number.isFinite(a)) : [],
+    fim_janela: ehDiaMes(w.fim_janela) ? w.fim_janela : FIM_WRAPPED_PADRAO,
+  }
 }
 
 function lerMetaGeneros(bruto: unknown): Retrospectiva['meta']['generos'] {
@@ -486,3 +526,174 @@ export function quebrarLinhas(
   return cortadas
 }
 
+
+// ---------- você × Wrapped ----------
+
+/** Anos com Wrapped recalculado, em ordem. */
+export function anosWrapped(analises: Analises): number[] {
+  return [...new Set(analises.wrapped_recalculado.map((r) => r.ano))].sort((a, b) => a - b)
+}
+
+/** "11-15" → "15 de novembro"; "01-01" → "1º de janeiro". */
+export function fmtDiaMes(mmdd: string): string {
+  const [m, d] = mmdd.split('-').map(Number)
+  const mes = MESES[m - 1]
+  if (!mes || !Number.isFinite(d)) return mmdd
+  return `${d === 1 ? '1º' : d} de ${mes}`
+}
+
+/** A frase que explica a janela do Wrapped recalculado. */
+export function fraseJanela(fim: string): string {
+  return `O Spotify não divulga o corte; aqui conta de 1º de janeiro a ${fmtDiaMes(fim)}.`
+}
+
+export type SituacaoOficial = 'bateu' | 'subiu' | 'desceu' | 'fora'
+
+export interface LinhaOficial {
+  posicao: number
+  nome: string
+  artista: string | null
+  posicaoRecalculada: number | null
+  situacao: SituacaoOficial
+  /** Quantas posições a entrada andou no recálculo (0 quando bateu ou ficou de fora). */
+  passos: number
+  rotulo: string
+}
+
+export interface LinhaRecalculada {
+  posicao: number
+  nome: string
+  artista: string | null
+  escutas: number
+  minutos: number
+  posicaoOficial: number | null
+  /** null quando não há Wrapped oficial deste tipo para comparar. */
+  situacao: 'bateu' | 'outra' | 'fora' | null
+  rotulo: string | null
+}
+
+export interface ComparacaoTipo {
+  tipo: TipoWrapped
+  oficial: LinhaOficial[]
+  recalculado: LinhaRecalculada[]
+}
+
+/** Onde a entrada do oficial caiu no recálculo: mesma posição, subiu, desceu ou fora. */
+export function situacaoOficial(
+  posicaoOficial: number,
+  posicaoRecalculada: number | null,
+): { situacao: SituacaoOficial; passos: number; rotulo: string } {
+  if (posicaoRecalculada === null) {
+    return { situacao: 'fora', passos: 0, rotulo: 'fora do seu top 100' }
+  }
+  const passos = Math.abs(posicaoOficial - posicaoRecalculada)
+  if (passos === 0) return { situacao: 'bateu', passos, rotulo: 'mesma posição' }
+  const situacao = posicaoRecalculada < posicaoOficial ? 'subiu' : 'desceu'
+  return { situacao, passos, rotulo: `${situacao} ${passos} · ${posicaoRecalculada}º aqui` }
+}
+
+/** As duas colunas (oficial × recalculado) de um tipo num ano, com quem bate em cada lado. */
+export function compararWrapped(
+  analises: Analises,
+  ano: number,
+  tipo: TipoWrapped,
+  n = 5,
+): ComparacaoTipo {
+  const oficiais: ComparacaoWrapped[] = analises.comparacao_wrapped
+    .filter((r) => r.ano === ano && r.tipo === tipo)
+    .sort((a, b) => a.posicao_oficial - b.posicao_oficial)
+  const oficial: LinhaOficial[] = oficiais.map((r) => ({
+    posicao: r.posicao_oficial,
+    nome: r.nome,
+    artista: r.artista,
+    posicaoRecalculada: r.posicao_recalculada,
+    ...situacaoOficial(r.posicao_oficial, r.posicao_recalculada),
+  }))
+  const recalculados: WrappedRecalculado[] = analises.wrapped_recalculado
+    .filter((r) => r.ano === ano && r.tipo === tipo)
+    .sort((a, b) => a.posicao - b.posicao)
+    .slice(0, n)
+  const recalculado: LinhaRecalculada[] = recalculados.map((r) => {
+    const par = oficiais.find((o) => o.posicao_recalculada === r.posicao)
+    const base = {
+      posicao: r.posicao,
+      nome: r.nome,
+      artista: r.artista,
+      escutas: r.escutas,
+      minutos: r.minutos,
+      posicaoOficial: par?.posicao_oficial ?? null,
+    }
+    if (oficiais.length === 0) return { ...base, situacao: null, rotulo: null }
+    if (!par) return { ...base, situacao: 'fora', rotulo: 'não está no oficial' }
+    if (par.posicao_oficial === r.posicao) return { ...base, situacao: 'bateu', rotulo: 'bate com o oficial' }
+    return { ...base, situacao: 'outra', rotulo: `${par.posicao_oficial}º no oficial` }
+  })
+  return { tipo, oficial, recalculado }
+}
+
+const NOMES_TIPO: Record<TipoWrapped, [string, string]> = {
+  artista: ['artista', 'artistas'],
+  musica: ['música', 'músicas'],
+}
+
+/** "3 de 5 artistas batem na mesma posição; 4 de 5 aparecem no top 5 daqui." (null sem oficial) */
+export function resumoComparacao(c: ComparacaoTipo, n = 5): string | null {
+  const total = c.oficial.length
+  if (total === 0) return null
+  const nome = NOMES_TIPO[c.tipo][total === 1 ? 0 : 1]
+  const bateram = c.oficial.filter((l) => l.situacao === 'bateu').length
+  const noTop = c.oficial.filter((l) => l.posicaoRecalculada !== null && l.posicaoRecalculada <= n).length
+  return (
+    `${bateram} de ${total} ${nome} ${bateram === 1 ? 'bate' : 'batem'} na mesma posição; ` +
+    `${noTop} de ${total} ${noTop === 1 ? 'aparece' : 'aparecem'} no top ${n} daqui.`
+  )
+}
+
+const comSinal = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+  signDisplay: 'exceptZero',
+})
+const inteiroComSinal = new Intl.NumberFormat('pt-BR', {
+  maximumFractionDigits: 0,
+  signDisplay: 'exceptZero',
+})
+
+/**
+ * Diferença do recalculado para o oficial: "+2,4%" quando o recálculo dá mais minutos.
+ * Calculada aqui a partir dos dois totais (null sem recálculo ou sem base).
+ */
+export function diferencaMinutos(
+  oficial: number,
+  recalculado: number | null | undefined,
+): { minutos: number; fracao: number; pct: string; texto: string } | null {
+  if (recalculado == null || !Number.isFinite(recalculado) || !(oficial > 0)) return null
+  const minutos = Math.round(recalculado - oficial)
+  const fracao = recalculado / oficial - 1
+  const pct = `${comSinal.format(Math.round(fracao * 1000) / 10)}%`
+  return { minutos, fracao, pct, texto: `${inteiroComSinal.format(minutos)} min` }
+}
+
+/** Minutos no estilo do Wrapped: 38512.4 → "38.512 min". */
+export const fmtMinutosWrapped = (min: number) => `${fmtInteiro(Math.round(min))} min`
+
+// ---------- playlist das músicas que voltaram ----------
+
+const URI_FAIXA = /^spotify:track:([0-9A-Za-z]{22})$/
+
+/** URIs `spotify:track:ID` → links `https://open.spotify.com/track/ID`, sem nulos, malformados ou repetidos. */
+export function linksPlaylist(musicas: Pick<MusicaQueVoltou, 'faixa_uri'>[]): string[] {
+  const links: string[] = []
+  for (const m of musicas) {
+    const id = typeof m.faixa_uri === 'string' ? URI_FAIXA.exec(m.faixa_uri.trim())?.[1] : undefined
+    if (!id) continue
+    const link = `https://open.spotify.com/track/${id}`
+    if (!links.includes(link)) links.push(link)
+  }
+  return links
+}
+
+export const ARQUIVO_PLAYLIST = 'playlist-musicas-que-voltaram.txt'
+
+/** Conteúdo do .txt e da área de transferência: um link por linha. */
+export const textoPlaylist = (links: string[]) => (links.length > 0 ? `${links.join('\n')}\n` : '')

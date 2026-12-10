@@ -2,6 +2,15 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   anosDoEixo,
+  anosWrapped,
+  compararWrapped,
+  diferencaMinutos,
+  fmtDiaMes,
+  fraseJanela,
+  linksPlaylist,
+  resumoComparacao,
+  situacaoOficial,
+  textoPlaylist,
   dadosCartao,
   extremosPulo,
   fmtData,
@@ -52,6 +61,10 @@ function analisesVazias(): Analises {
     generos_por_ano: [],
     generos_geral: [],
     cobertura_generos: [],
+    wrapped_recalculado: [],
+    wrapped_minutos: [],
+    comparacao_wrapped: [],
+    comparacao_wrapped_minutos: [],
   }
 }
 
@@ -87,6 +100,8 @@ describe('validarRetrospectiva', () => {
       fuso: 'America/Fortaleza',
       demonstracao: false,
       generos: null,
+      wrapped: null,
+      wrapped_fim: '11-15',
     })
   })
 
@@ -350,5 +365,166 @@ describe('revisão: casos de borda', () => {
     expect(fmtIntervaloAnos('2016-03-01', '2026-11-30')).toBe('2016–2026')
     expect(fmtPct(null)).toBe('—')
     expect(fmtPct(0.255)).toBe('25,5%')
+  })
+})
+
+describe('você × Wrapped', () => {
+  function analisesWrapped(): Analises {
+    const a = analisesVazias()
+    const artistas = ['Ana', 'Bia', 'Caio', 'Duda', 'Edu']
+    a.wrapped_recalculado = [
+      ...artistas.map((nome, i) => ({
+        ano: 2024,
+        tipo: 'artista' as const,
+        posicao: i + 1,
+        nome,
+        artista: null,
+        escutas: 100 - i,
+        minutos: 1000 - i * 100,
+      })),
+      { ano: 2024, tipo: 'musica', posicao: 1, nome: 'Uma', artista: 'Ana', escutas: 50, minutos: 150 },
+      { ano: 2023, tipo: 'artista', posicao: 1, nome: 'Ana', artista: null, escutas: 9, minutos: 30 },
+      { ano: 2024, tipo: 'artista', posicao: 6, nome: 'Fora', artista: null, escutas: 1, minutos: 1 },
+    ]
+    // Oficial: Ana 1º (bate), Caio 2º (desceu 1, está em 3º aqui), Bia 3º (subiu 1),
+    // Zeca 4º (fora do top 100), Edu 5º (bate).
+    a.comparacao_wrapped = [
+      { ano: 2024, tipo: 'artista', posicao_oficial: 2, nome: 'Caio', artista: null, posicao_recalculada: 3 },
+      { ano: 2024, tipo: 'artista', posicao_oficial: 1, nome: 'Ana', artista: null, posicao_recalculada: 1 },
+      { ano: 2024, tipo: 'artista', posicao_oficial: 3, nome: 'Bia', artista: null, posicao_recalculada: 2 },
+      { ano: 2024, tipo: 'artista', posicao_oficial: 4, nome: 'Zeca', artista: null, posicao_recalculada: null },
+      { ano: 2024, tipo: 'artista', posicao_oficial: 5, nome: 'Edu', artista: null, posicao_recalculada: 5 },
+    ]
+    return a
+  }
+
+  it('anos com Wrapped recalculado, sem repetir', () => {
+    expect(anosWrapped(analisesWrapped())).toEqual([2023, 2024])
+    expect(anosWrapped(analisesVazias())).toEqual([])
+  })
+
+  it('situação de cada entrada do oficial no recálculo', () => {
+    expect(situacaoOficial(1, 1)).toEqual({ situacao: 'bateu', passos: 0, rotulo: 'mesma posição' })
+    expect(situacaoOficial(3, 1)).toEqual({ situacao: 'subiu', passos: 2, rotulo: 'subiu 2 · 1º aqui' })
+    expect(situacaoOficial(2, 7)).toEqual({ situacao: 'desceu', passos: 5, rotulo: 'desceu 5 · 7º aqui' })
+    expect(situacaoOficial(4, null)).toEqual({ situacao: 'fora', passos: 0, rotulo: 'fora do seu top 100' })
+  })
+
+  it('monta as duas colunas de um ano e marca quem bate', () => {
+    const c = compararWrapped(analisesWrapped(), 2024, 'artista')
+    expect(c.oficial.map((l) => `${l.posicao} ${l.nome} ${l.situacao}`)).toEqual([
+      '1 Ana bateu',
+      '2 Caio desceu',
+      '3 Bia subiu',
+      '4 Zeca fora',
+      '5 Edu bateu',
+    ])
+    expect(c.recalculado).toHaveLength(5)
+    expect(c.recalculado.map((l) => l.rotulo)).toEqual([
+      'bate com o oficial',
+      '3º no oficial',
+      '2º no oficial',
+      'não está no oficial',
+      'bate com o oficial',
+    ])
+    expect(c.recalculado[3]).toMatchObject({ nome: 'Duda', posicaoOficial: null, situacao: 'fora' })
+  })
+
+  it('sem oficial, o recalculado vem sem marcação', () => {
+    const c = compararWrapped(analisesWrapped(), 2024, 'musica')
+    expect(c.oficial).toEqual([])
+    expect(c.recalculado).toEqual([
+      {
+        posicao: 1,
+        nome: 'Uma',
+        artista: 'Ana',
+        escutas: 50,
+        minutos: 150,
+        posicaoOficial: null,
+        situacao: null,
+        rotulo: null,
+      },
+    ])
+    expect(resumoComparacao(c)).toBeNull()
+  })
+
+  it('resumo do ano', () => {
+    const c = compararWrapped(analisesWrapped(), 2024, 'artista')
+    expect(resumoComparacao(c)).toBe(
+      '2 de 5 artistas batem na mesma posição; 4 de 5 aparecem no top 5 daqui.',
+    )
+    const uma = { tipo: 'musica' as const, recalculado: [], oficial: [c.oficial[0]] }
+    expect(resumoComparacao(uma)).toBe('1 de 1 música bate na mesma posição; 1 de 1 aparece no top 5 daqui.')
+  })
+
+  it('diferença de minutos com sinal, em pt-BR', () => {
+    expect(diferencaMinutos(10000, 10240)).toMatchObject({ pct: '+2,4%', texto: '+240 min', minutos: 240 })
+    expect(diferencaMinutos(10000, 9000)?.pct).toBe('-10,0%')
+    expect(diferencaMinutos(50000, 48765)?.texto).toBe('-1.235 min')
+    expect(diferencaMinutos(10000, 10000)?.pct).toBe('0,0%')
+    expect(diferencaMinutos(10000, null)).toBeNull()
+    expect(diferencaMinutos(0, 10)).toBeNull()
+  })
+
+  it('frase da janela', () => {
+    expect(fmtDiaMes('11-15')).toBe('15 de novembro')
+    expect(fmtDiaMes('12-01')).toBe('1º de dezembro')
+    expect(fraseJanela('11-15')).toBe(
+      'O Spotify não divulga o corte; aqui conta de 1º de janeiro a 15 de novembro.',
+    )
+  })
+
+  it('arquivo antigo sem as chaves do Wrapped continua válido', () => {
+    const bruto = JSON.parse(JSON.stringify(demo))
+    delete bruto.meta.wrapped
+    delete bruto.meta.wrapped_fim
+    delete bruto.analises.wrapped_recalculado
+    delete bruto.analises.comparacao_wrapped
+    for (const m of bruto.analises.musicas_que_voltaram) delete m.faixa_uri
+    const r = validarRetrospectiva(bruto)
+    expect(r.meta.wrapped).toBeNull()
+    expect(r.meta.wrapped_fim).toBe('11-15')
+    expect(r.analises.wrapped_recalculado).toEqual([])
+    expect(r.analises.comparacao_wrapped).toEqual([])
+    expect(r.analises.musicas_que_voltaram.every((m) => m.faixa_uri === null)).toBe(true)
+    expect(anosWrapped(r.analises)).toEqual([])
+    expect(linksPlaylist(r.analises.musicas_que_voltaram)).toEqual([])
+  })
+
+  it('lê a meta do Wrapped e descarta linhas sem tipo válido', () => {
+    const bruto = JSON.parse(JSON.stringify(demo))
+    bruto.meta.wrapped = { fonte: 'sintetico', anos: [2024, 'x'], fim_janela: '11-30' }
+    bruto.meta.wrapped_fim = '11-30'
+    bruto.analises.wrapped_recalculado = [
+      { ano: 2024, tipo: 'album', posicao: 1, nome: 'X', artista: null, escutas: 1, minutos: 1 },
+      { ano: 2024, tipo: 'artista', posicao: 1, nome: 'Y', artista: null, escutas: 1, minutos: 1 },
+    ]
+    bruto.analises.comparacao_wrapped = [
+      { ano: 2024, tipo: 'artista', posicao_oficial: 1, nome: 'Y', artista: null },
+    ]
+    const r = validarRetrospectiva(bruto)
+    expect(r.meta.wrapped).toEqual({ fonte: 'sintetico', anos: [2024], fim_janela: '11-30' })
+    expect(r.meta.wrapped_fim).toBe('11-30')
+    expect(r.analises.wrapped_recalculado.map((l) => l.nome)).toEqual(['Y'])
+    expect(r.analises.comparacao_wrapped[0].posicao_recalculada).toBeNull()
+  })
+})
+
+describe('playlist das músicas que voltaram', () => {
+  it('converte URIs em links, ignora nulos e malformados e não repete', () => {
+    const links = linksPlaylist([
+      { faixa_uri: 'spotify:track:4uLU6hMCjMI75M1A2tKUQC' },
+      { faixa_uri: null },
+      { faixa_uri: 'spotify:episode:4uLU6hMCjMI75M1A2tKUQC' },
+      { faixa_uri: 'spotify:track:curto' },
+      { faixa_uri: 'spotify:track:4uLU6hMCjMI75M1A2tKUQC' },
+      { faixa_uri: ' spotify:track:7ouMYWpwJ422jRcDASZB7P ' },
+    ])
+    expect(links).toEqual([
+      'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC',
+      'https://open.spotify.com/track/7ouMYWpwJ422jRcDASZB7P',
+    ])
+    expect(textoPlaylist(links)).toBe(`${links[0]}\n${links[1]}\n`)
+    expect(textoPlaylist([])).toBe('')
   })
 })

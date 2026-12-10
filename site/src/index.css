@@ -1216,9 +1216,9 @@ details.ver-tabela[open] summary {
   font-size: 1.1rem;
 }
 .cartao-opcoes button[aria-pressed='true'] {
-  background: var(--laranja);
-  border-color: var(--laranja);
-  color: #fff;
+  background: var(--laranja-fundo);
+  border-color: var(--laranja-fundo);
+  color: var(--sobre-laranja);
 }
 .cartao-acoes {
   display: flex;
@@ -1305,6 +1305,349 @@ details.ver-tabela[open] summary {
   font-weight: 900;
   font-size: 2rem;
   text-transform: uppercase;
+}
+
+/* ---------- você × Wrapped ---------- */
+
+.wr-aviso,
+.playlist-demo {
+  font-family: var(--f-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+  line-height: 1.6;
+  background: var(--amarelo);
+  color: #1c1915;
+  border: 1.5px solid #1c1915;
+  padding: 8px 12px;
+  margin: 0 0 24px;
+  max-width: 70ch;
+}
+.wr-aviso strong,
+.playlist-demo strong {
+  background: #1c1915;
+  color: var(--amarelo);
+  padding: 1px 6px;
+  margin-right: 8px;
+  text-transform: uppercase;
+}
+
+.wr {
+  display: grid;
+  gap: 16px;
+  animation: entrar 0.45s ease both;
+}
+.wr-minutos .kpi b {
+  font-size: clamp(1.6rem, 3.4vw, 2.3rem);
+}
+.wr-periodo {
+  margin: -6px 0 0;
+  font-family: var(--f-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tinta-2);
+}
+.wr-parcial {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1.5px solid var(--tinta);
+  border-left: 6px solid var(--laranja-fundo);
+  font-size: 0.98rem;
+  max-width: 70ch;
+}
+.wr-parcial > span:first-child {
+  display: grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: var(--laranja-fundo);
+  color: var(--sobre-laranja);
+  font-family: var(--f-display);
+  font-weight: 900;
+}
+
+.wr-colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: clamp(12px, 2.5vw, 32px);
+  align-items: start;
+  margin-top: 12px;
+}
+.wr-colunas.wr-sem-oficial {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+}
+.wr-coluna {
+  padding: 18px clamp(14px, 2vw, 22px) 8px;
+  border: 1.5px solid var(--tinta);
+  background: var(--papel);
+}
+/* o oficial é o "recorte" colado no encarte: borda tracejada e leve inclinação */
+.wr-oficial {
+  border-style: dashed;
+  transform: rotate(-0.4deg);
+  box-shadow: 6px 6px 0 var(--papel-3);
+}
+.wr-coluna h3 > span:last-child {
+  color: var(--tinta-2);
+  font-weight: 400;
+}
+.wr-versus {
+  align-self: center;
+  font-family: var(--f-display);
+  font-weight: 900;
+  font-size: clamp(4rem, 9vw, 7rem);
+  line-height: 0.8;
+  color: transparent;
+  -webkit-text-stroke: 2px var(--laranja);
+}
+.wr-lista + .wr-lista {
+  margin-top: 20px;
+}
+.wr-lista h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+  margin: 0 0 4px;
+  font-family: var(--f-display);
+  font-weight: 800;
+  font-size: 1.35rem;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+.wr-lista h4 span {
+  font-family: var(--f-mono);
+  font-weight: 400;
+  font-size: 0.6rem;
+  letter-spacing: 0.05em;
+  color: var(--tinta-2);
+}
+.wr-placar {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px clamp(16px, 3vw, 40px);
+}
+.wr-placar li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+.wr-placar b {
+  font-family: var(--f-display);
+  font-weight: 900;
+  font-size: clamp(2.6rem, 6vw, 3.6rem);
+  line-height: 0.85;
+  color: var(--azul);
+  font-variant-numeric: tabular-nums;
+}
+.wr-placar span {
+  font-size: 1rem;
+  line-height: 1.35;
+}
+.wr-itens {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.wr-itens li {
+  display: grid;
+  grid-template-columns: 2.2ch minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--papel-3);
+  min-height: 3.4em;
+}
+.wr-pos {
+  font-family: var(--f-display);
+  font-weight: 900;
+  font-size: 1.3rem;
+  line-height: 1;
+  text-align: right;
+  color: var(--tinta-2);
+}
+.wr-itens li:first-child .wr-pos {
+  color: var(--laranja-texto);
+}
+.wr-nome {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.wr-nome small {
+  display: block;
+  font-style: italic;
+  font-size: 0.86rem;
+  color: var(--tinta-2);
+}
+
+.selo {
+  justify-self: end;
+  font-family: var(--f-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  color: var(--tinta-2);
+}
+.selo-bateu {
+  background: var(--azul);
+  border-color: var(--azul);
+  color: var(--papel);
+}
+.selo-fora {
+  color: var(--laranja-texto);
+}
+.selo-subiu,
+.selo-desceu,
+.selo-outra {
+  color: var(--tinta);
+}
+
+.wr-como {
+  border: 2px dashed var(--tinta-3);
+  padding: clamp(16px, 3vw, 24px);
+  font-size: 0.98rem;
+}
+.wr-como p {
+  margin: 0;
+}
+.wr-como .wr-como-titulo {
+  font-family: var(--f-display);
+  font-weight: 800;
+  font-size: 1.5rem;
+  text-transform: uppercase;
+  line-height: 1.05;
+  margin-bottom: 8px;
+}
+.wr-como code,
+.faixa .nota code {
+  font-family: var(--f-mono);
+  font-size: 0.8em;
+  font-style: normal;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- playlist das músicas que voltaram ---------- */
+
+.playlist {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 24px;
+  align-items: center;
+  border-top: 1.5px solid var(--tinta);
+  border-bottom: 1.5px solid var(--tinta);
+  padding: 14px 0;
+  margin-bottom: 28px;
+}
+.playlist-texto p {
+  margin: 0;
+}
+.playlist-titulo {
+  font-family: var(--f-display);
+  font-weight: 800;
+  font-size: 1.5rem;
+  text-transform: uppercase;
+  line-height: 1.05;
+}
+.playlist .playlist-demo {
+  margin: 10px 0 0;
+}
+.playlist-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.playlist-acoes .botao {
+  font-size: 0.72rem;
+  padding: 9px 14px;
+}
+.playlist-aviso {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.playlist-aviso:empty {
+  display: none;
+}
+.playlist-manual {
+  grid-column: 1 / -1;
+  width: 100%;
+  font-family: var(--f-mono);
+  font-size: 0.7rem;
+  background: var(--papel-2);
+  color: var(--tinta);
+  border: 1.5px solid var(--tinta);
+  padding: 8px;
+  resize: vertical;
+}
+
+@media (max-width: 860px) {
+  .wr-colunas,
+  .wr-colunas.wr-sem-oficial {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wr-versus {
+    justify-self: center;
+    font-size: 3.6rem;
+  }
+  .wr-oficial {
+    transform: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .wr-itens li {
+    grid-template-columns: 2.2ch minmax(0, 1fr);
+  }
+  .selo {
+    grid-column: 2;
+    justify-self: start;
+    white-space: normal;
+  }
+  .playlist {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wr-minutos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wr-minutos .kpi {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-right: 0;
+    border-right: 0;
+    border-bottom: 1.5px solid var(--tinta);
+    margin-bottom: -1.5px;
+  }
+  .wr-minutos .kpi small {
+    text-align: right;
+  }
+  .playlist-acoes {
+    justify-content: flex-start;
+  }
+}
+
+@media (forced-colors: active) {
+  .selo-bateu {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
 }
 
 /* ---------- responsivo ---------- */

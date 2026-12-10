@@ -1,5 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
+  ARQUIVO_PLAYLIST,
   extremosPulo,
   fmtData,
   fmtDecimal,
@@ -10,10 +11,12 @@ import {
   coberturaTotal,
   fatiasComCobertura,
   generosComOutros,
+  linksPlaylist,
   OUTROS,
   SEM_GENERO,
   ordemPlataformas,
   plural,
+  textoPlaylist,
 } from '../lib/dados'
 import type { FatiaAno } from '../lib/dados'
 import type {
@@ -32,9 +35,96 @@ import type {
 import { Ranking } from './Faixa'
 import { useDica } from './usarDica'
 
-export function Voltaram({ musicas }: { musicas: MusicaQueVoltou[] }) {
+/** Copiar ou baixar os links de todas as músicas que voltaram, para montar uma playlist. */
+function Playlist({ musicas, demonstracao }: { musicas: MusicaQueVoltou[]; demonstracao: boolean }) {
+  const links = useMemo(() => linksPlaylist(musicas), [musicas])
+  const [aviso, setAviso] = useState('')
+  const [manual, setManual] = useState(false)
+  const caixa = useRef<HTMLTextAreaElement>(null)
+  if (links.length === 0) return null
+  const texto = textoPlaylist(links)
+  const quantos = plural(links.length, 'link')
+
+  async function copiar() {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('sem clipboard')
+      await navigator.clipboard.writeText(texto)
+      setManual(false)
+      setAviso(`${quantos} ${links.length === 1 ? 'copiado' : 'copiados'}.`)
+    } catch {
+      // Sem permissão (ou fora de HTTPS): mostra os links selecionados para copiar à mão.
+      setManual(true)
+      setAviso('Não consegui copiar sozinho. Os links estão selecionados abaixo: copie com Ctrl+C.')
+      requestAnimationFrame(() => caixa.current?.select())
+    }
+  }
+
+  function baixar() {
+    const url = URL.createObjectURL(new Blob([texto], { type: 'text/plain;charset=utf-8' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = ARQUIVO_PLAYLIST
+    document.body.append(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setAviso(`Arquivo ${ARQUIVO_PLAYLIST} baixado com ${quantos}.`)
+  }
+
+  return (
+    <div className="playlist">
+      <div className="playlist-texto">
+        <p className="playlist-titulo">Vire playlist</p>
+        <p>
+          {links.length === musicas.length
+            ? `Os links de todas as ${fmtInteiro(musicas.length)} músicas da lista.`
+            : `Os links de ${fmtInteiro(links.length)} das ${fmtInteiro(musicas.length)} músicas da lista (as outras vieram sem identificador no histórico).`}{' '}
+          No Spotify para computador, crie uma playlist, clique nela e cole (Ctrl+V).
+        </p>
+        {demonstracao && (
+          <p className="playlist-demo">
+            <strong>Demonstração</strong> Os links destas músicas são inventados e não abrem nada no
+            Spotify.
+          </p>
+        )}
+      </div>
+      <div className="playlist-acoes">
+        <button type="button" className="botao botao-cheio" onClick={copiar}>
+          Copiar links da playlist
+        </button>
+        <button type="button" className="botao" onClick={baixar}>
+          Baixar .txt
+        </button>
+      </div>
+      <p className="nota playlist-aviso" role="status" aria-live="polite">
+        {aviso}
+      </p>
+      {manual && (
+        <textarea
+          ref={caixa}
+          className="playlist-manual"
+          readOnly
+          rows={Math.min(8, links.length)}
+          value={texto}
+          aria-label="Links da playlist, um por linha"
+          onFocus={(e) => e.currentTarget.select()}
+        />
+      )}
+    </div>
+  )
+}
+
+export function Voltaram({
+  musicas,
+  demonstracao = false,
+}: {
+  musicas: MusicaQueVoltou[]
+  demonstracao?: boolean
+}) {
   if (musicas.length === 0) return <p className="nota">Nenhuma música sumiu por mais de um ano e voltou.</p>
   return (
+    <>
+    <Playlist musicas={musicas} demonstracao={demonstracao} />
     <ul className="voltaram">
       {musicas.slice(0, 12).map((m) => (
         <li key={`${m.faixa}-${m.artista}`} className="voltou">
@@ -57,6 +147,7 @@ export function Voltaram({ musicas }: { musicas: MusicaQueVoltou[] }) {
         </li>
       ))}
     </ul>
+    </>
   )
 }
 

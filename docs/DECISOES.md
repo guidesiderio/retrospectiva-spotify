@@ -88,3 +88,45 @@ Formato: data, decisão, motivo, alternativas consideradas.
   atribuiu (`fonte: sintetico`) em `data/exemplo/generos.json`.
 - **Alternativas:** API do Spotify (precisa de app com Premium); Last.fm (precisa de chave de
   API, ou seja, cadastro); Discogs (gêneros só por lançamento, precisa de token para busca).
+
+## 2026-12-10 — Comparação com o Wrapped oficial por arquivo digitado
+
+- **Decisão:** os números do Wrapped de cada ano (minutos, top artistas, top músicas) são
+  digitados num TOML (`data/wrapped.toml`, fora do git; modelo em `docs/wrapped.exemplo.toml`) e
+  comparados com um ranking recalculado na **janela do Wrapped**, de 1º de janeiro a 15 de
+  novembro (`--wrapped-fim MM-DD` muda o corte).
+- **Motivo:** o Spotify não oferece download nem API para o Wrapped; o único jeito sem conta nova
+  é copiar dos cartões (ou da playlist "Suas músicas favoritas de AAAA"). TOML aceita comentários,
+  é lido pela biblioteca padrão (`tomllib`) e é fácil de editar à mão. O Spotify não divulga o
+  corte e diz contar até "início/meados de novembro"; 15/11 é o meio-termo.
+- **Regras:** artistas ordenados por tempo e músicas por número de escutas (≥ 30 s), como no resto
+  do projeto; busca de cada item oficial até a 100ª posição recalculada; nomes comparados sem
+  acento, caixa e espaços extras; música só com o nome vale a melhor posição de qualquer faixa com
+  esse nome. Minutos contam tudo o que tocou (música e podcast), porque o cartão "minutos ouvidos"
+  também conta. Anos que o histórico não cobre do início ao fim da janela saem com `parcial`.
+- **Validação:** erros do arquivo (ano inválido, chave desconhecida, minutos com ponto de milhar,
+  item repetido, mais de 10 itens) viram uma mensagem com o ano e o campo, sem traceback.
+- **Demonstração:** `retrospectiva demo` inventa um Wrapped "oficial" a partir do ranking
+  recalculado, com perturbações determinísticas (minutos ±2 a 6%, posições vizinhas trocadas, um
+  intruso do 6º ao 9º lugar às vezes) e marca `sintetico = true`, para o site mostrar acertos e
+  diferenças plausíveis.
+
+## 2026-12-10 — Playlist das músicas que voltaram como links para colar
+
+- **Decisão:** `retrospectiva playlist` (e o botão do site) gera a lista de links
+  `https://open.spotify.com/track/<id>` das músicas que voltaram, mais um CSV; o usuário cola os
+  links numa playlist vazia no Spotify para computador.
+- **Motivo:** criar playlist pela Web API exige app de desenvolvedor com Premium e OAuth (o plano
+  proíbe conta nova). Colar links de faixas numa playlist é um recurso do app de computador e não
+  envia nada do histórico a terceiros.
+- **Alternativas:** Web API do Spotify (conta de desenvolvedor); serviços de importação de
+  playlists de terceiros (mandariam a lista para fora).
+
+## 2026-12-10 — Testes de ponta a ponta com Playwright e axe
+
+- **Decisão:** `site/e2e/` com Playwright (só Chromium) contra o build de produção servido por
+  `vite preview` numa porta própria, e `@axe-core/playwright` para acessibilidade nos temas claro e
+  escuro. Job separado `e2e` no CI.
+- **Motivo:** os testes do Vitest cobrem a lógica de `lib/`, mas não a montagem da página (abrir
+  JSON, trocar tema, copiar a playlist, faixa do Wrapped). Testar o build de produção pega erros que
+  o servidor de desenvolvimento esconde. Um navegador só mantém o CI rápido.

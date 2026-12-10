@@ -1,5 +1,6 @@
 -- Músicas que sumiram por pelo menos um ano e voltaram a tocar.
 -- Para cada faixa, pega o maior intervalo entre dois dias de escuta seguidos.
+-- faixa_uri (spotify:track:...) alimenta `retrospectiva playlist`.
 WITH dias AS (
     SELECT faixa_uri, any_value(faixa) AS faixa, any_value(artista) AS artista, data,
            count(*) AS escutas_no_dia
@@ -25,6 +26,7 @@ maior_intervalo AS (
 SELECT
     m.faixa,
     m.artista,
+    m.faixa_uri,
     m.sumiu_em,
     m.voltou_em,
     m.dias_sumida,

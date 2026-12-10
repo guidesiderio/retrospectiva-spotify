@@ -20,7 +20,15 @@ import { LinhaDoTempo } from './components/LinhaDoTempo'
 import { MapaCalor } from './components/MapaCalor'
 import { Protecao } from './components/Protecao'
 import { BotaoTema } from './components/Tema'
-import { anosDisponiveis, fmtData, fmtHoras, fmtInteiro, validarRetrospectiva } from './lib/dados'
+import { VoceWrapped } from './components/Wrapped'
+import {
+  anosDisponiveis,
+  fmtData,
+  fmtHoras,
+  fmtInteiro,
+  fraseJanela,
+  validarRetrospectiva,
+} from './lib/dados'
 import type { Retrospectiva } from './lib/tipos'
 
 const URL_DADOS = `${import.meta.env.BASE_URL}dados/retrospectiva.json`
@@ -206,21 +214,30 @@ function Encarte({
           />
         </Faixa>
 
+        <Faixa
+          numero={7}
+          id="wrapped"
+          titulo="Você × Wrapped"
+          sub={`O seu Wrapped refeito com o histórico inteiro: artistas por tempo ouvido, músicas por escutas. ${fraseJanela(ret.meta.wrapped_fim)}`}
+        >
+          <VoceWrapped analises={a} meta={ret.meta} ano={ano} aoEscolherAno={setAno} />
+        </Faixa>
+
         <div className="lado miolo">
           <h2 className="lado-titulo">Lado B</h2>
         </div>
 
         <Faixa
-          numero={7}
+          numero={8}
           id="voltaram"
           titulo="Músicas que voltaram"
           sub="Ficaram mais de um ano sem tocar e, um dia, voltaram."
         >
-          <Voltaram musicas={a.musicas_que_voltaram} />
+          <Voltaram musicas={a.musicas_que_voltaram} demonstracao={ret.meta.demonstracao} />
         </Faixa>
 
         <Faixa
-          numero={8}
+          numero={9}
           id="primeiro-encontro"
           titulo="Primeiro encontro"
           sub="O dia, a hora e a música em que cada favorito apareceu pela primeira vez."
@@ -229,7 +246,7 @@ function Encarte({
         </Faixa>
 
         <Faixa
-          numero={9}
+          numero={10}
           id="estacoes"
           titulo="Quatro estações"
           sub="Somando todos os anos. Em Teresina o “verão” de verdade é o B-R-O-Bró, mas o calendário manda."
@@ -238,7 +255,7 @@ function Encarte({
         </Faixa>
 
         <Faixa
-          numero={10}
+          numero={11}
           id="pulos"
           titulo="Pula ou fica"
           sub="Entre os artistas com pelo menos 100 reproduções: quem mais leva skip e quem toca até o fim."
@@ -246,16 +263,16 @@ function Encarte({
           <Pulos linhas={a.taxa_pulo_artista} />
         </Faixa>
 
-        <Faixa numero={11} id="maratonas" titulo="Maratonas" sub="Uma sessão acaba depois de 30 minutos sem nada tocando.">
+        <Faixa numero={12} id="maratonas" titulo="Maratonas" sub="Uma sessão acaba depois de 30 minutos sem nada tocando.">
           <Maratonas sessoes={a.maiores_sessoes} porAno={a.sessoes_por_ano} />
         </Faixa>
 
-        <Faixa numero={12} id="onde" titulo="Onde você ouve" sub="Parte das horas de cada ano por tipo de aparelho.">
+        <Faixa numero={13} id="onde" titulo="Onde você ouve" sub="Parte das horas de cada ano por tipo de aparelho.">
           <Plataformas linhas={a.plataformas} />
         </Faixa>
 
         <Faixa
-          numero={13}
+          numero={14}
           id="podcasts"
           titulo="Podcasts"
           sub={g.horas_podcast > 0 ? `${fmtHoras(g.horas_podcast)} de conversa, no total.` : undefined}
@@ -263,7 +280,7 @@ function Encarte({
           <Podcasts podcasts={a.podcasts} />
         </Faixa>
 
-        <Faixa numero={14} id="cartoes" titulo="Cartões para compartilhar">
+        <Faixa numero={15} id="cartoes" titulo="Cartões para compartilhar">
           <Cartoes ret={ret} anos={anos} anoInicial={ano} />
         </Faixa>
 

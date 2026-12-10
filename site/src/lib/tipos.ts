@@ -7,6 +7,17 @@ export interface Meta {
   demonstracao: boolean
   /** De onde vieram os gêneros (null quando o arquivo foi gerado sem cache de gêneros). */
   generos: { fonte: string; artistas: number } | null
+  /** Wrapped oficial informado em `data/wrapped.toml` (null quando não há nenhum). */
+  wrapped: MetaWrapped | null
+  /** Último dia ('MM-DD') da janela do Wrapped recalculado; '11-15' em arquivos antigos. */
+  wrapped_fim: string
+}
+
+export interface MetaWrapped {
+  /** 'arquivo' (o usuário anotou o oficial) ou 'sintetico' (inventado na demonstração). */
+  fonte: string
+  anos: number[]
+  fim_janela: string
 }
 
 export interface ResumoGeral {
@@ -99,6 +110,8 @@ export interface MusicaQueVoltou {
   anos_sumida: number
   escutas_antes: number
   escutas_depois: number
+  /** URI da faixa no Spotify (`spotify:track:<id>`); null em arquivos antigos ou sem URI. */
+  faixa_uri: string | null
 }
 
 export interface Fase {
@@ -204,6 +217,50 @@ export interface CoberturaGenero {
   cobertura: number
 }
 
+export type TipoWrapped = 'artista' | 'musica'
+
+/** Top 5 do ano refeito com o histórico, só dentro da janela do Wrapped. */
+export interface WrappedRecalculado {
+  ano: number
+  tipo: TipoWrapped
+  posicao: number
+  /** Nome do artista (tipo 'artista') ou da música (tipo 'musica'). */
+  nome: string
+  artista: string | null
+  escutas: number
+  minutos: number
+}
+
+export interface WrappedMinutos {
+  ano: number
+  inicio: string
+  fim: string
+  minutos: number
+  minutos_musica: number
+  minutos_podcast: number
+  /** Os dados não cobrem a janela inteira. */
+  parcial: boolean
+}
+
+/** Uma entrada do Wrapped oficial e onde ela caiu no ranking recalculado. */
+export interface ComparacaoWrapped {
+  ano: number
+  tipo: TipoWrapped
+  posicao_oficial: number
+  nome: string
+  artista: string | null
+  /** null = fora do top 100 recalculado (ou não encontrada). */
+  posicao_recalculada: number | null
+}
+
+export interface ComparacaoWrappedMinutos {
+  ano: number
+  minutos_oficial: number
+  minutos_recalculado: number | null
+  diferenca: number | null
+  diferenca_pct: number | null
+}
+
 export interface Analises {
   resumo_geral: ResumoGeral[]
   resumo_por_ano: ResumoAno[]
@@ -226,6 +283,10 @@ export interface Analises {
   generos_por_ano: GeneroAno[]
   generos_geral: GeneroGeral[]
   cobertura_generos: CoberturaGenero[]
+  wrapped_recalculado: WrappedRecalculado[]
+  wrapped_minutos: WrappedMinutos[]
+  comparacao_wrapped: ComparacaoWrapped[]
+  comparacao_wrapped_minutos: ComparacaoWrappedMinutos[]
 }
 
 export interface Retrospectiva {

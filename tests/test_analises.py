@@ -3,7 +3,16 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from retrospectiva.analises import ANALISES, preparar, registrar_generos, rodar, rodar_todas
+from retrospectiva.analises import (
+    ANALISES,
+    COMPARACOES,
+    preparar,
+    ranking_wrapped,
+    registrar_generos,
+    registrar_janela_wrapped,
+    rodar,
+    rodar_todas,
+)
 from retrospectiva.ingestao import carregar
 from retrospectiva.sintetico import generos_sinteticos
 
@@ -98,6 +107,7 @@ def test_musicas_que_voltaram(con_manual):
     assert [
         (v["faixa"], v["dias_sumida"], v["escutas_antes"], v["escutas_depois"]) for v in voltaram
     ] == [("A1", 731, 3, 1)]
+    assert voltaram[0]["faixa_uri"] == "spotify:track:A1"  # alimenta `retrospectiva playlist`
 
 
 def test_taxa_pulo_exige_volume(con_manual):
@@ -168,10 +178,31 @@ def resultado_sintetico(zip_sintetico):
 
 
 def test_todas_as_analises_tem_resultado(resultado_sintetico):
-    assert list(resultado_sintetico) == ANALISES
-    for nome, linhas in resultado_sintetico.items():
-        assert linhas, f"{nome} vazio"
+    assert list(resultado_sintetico) == ANALISES + COMPARACOES
+    for nome in ANALISES:
+        assert resultado_sintetico[nome], f"{nome} vazio"
+    # Sem Wrapped oficial, as comparações ficam vazias.
+    assert all(resultado_sintetico[nome] == [] for nome in COMPARACOES)
     json.dumps(resultado_sintetico)  # serializável
+    assert all(isinstance(u["faixa_uri"], str) for u in resultado_sintetico["musicas_que_voltaram"])
+
+
+def test_wrapped_sintetico_coerente(resultado_sintetico):
+    r = resultado_sintetico
+    minutos = {m["ano"]: m for m in r["wrapped_minutos"]}
+    # conftest: histórico de 2016-03-01 a 2026-11-30; só 2016 começa depois de 1º/jan.
+    assert [a for a, m in minutos.items() if m["parcial"]] == [2016]
+    for m in minutos.values():
+        assert m["minutos"] == pytest.approx(m["minutos_musica"] + m["minutos_podcast"], abs=1)
+        assert m["fim"] == f"{m['ano']}-11-15"
+    for ano in minutos:
+        for tipo in ("artista", "musica"):
+            posicoes = [
+                w["posicao"]
+                for w in r["wrapped_recalculado"]
+                if (w["ano"], w["tipo"]) == (ano, tipo)
+            ]
+            assert posicoes == [1, 2, 3, 4, 5]
 
 
 def test_coerencia_sintetica(resultado_sintetico):
@@ -251,3 +282,110 @@ def test_artistas_e_faixas_contam_so_escutas(tmp_path):
     (ano,) = rodar(con, "resumo_por_ano")
     assert (geral["artistas"], geral["faixas"]) == (1, 1)
     assert (ano["artistas"], ano["faixas"], ano["artistas_novos"]) == (1, 1, 1)
+
+
+# --- Janela do Wrapped -----------------------------------------------------------------------
+
+
+@pytest.fixture
+def con_wrapped(tmp_path):
+    dados = [
+        # 2019: o histórico começa em março (janela parcial).
+        _musica(datetime(2019, 3, 1, 12), "A1", "Ana"),
+        _musica(datetime(2019, 3, 2, 12), "A1", "Ana"),
+        _musica(datetime(2019, 6, 1, 12), "C1", "Carla", ms=300_000),
+        # Último dia da janela (15/11) entra; começa às 23:40 e termina às 23:50.
+        _musica(datetime(2019, 11, 15, 23, 50), "B1", "Beto", ms=600_000),
+        # 16/11 fica de fora da janela padrão: senão Beto teria a faixa mais ouvida.
+        *[_musica(datetime(2019, 11, 16, 12 + i), "B2", "Beto") for i in range(3)],
+        # Pulo curto: soma nos minutos, não entra nos rankings.
+        _musica(datetime(2019, 7, 1, 12), "Z1", "Zeca", ms=5_000, skipped=True),
+        _podcast(datetime(2019, 5, 1, 12), "Pod", 1_800_000),
+        # 2020: janela inteira coberta (o histórico vai até 2021).
+        _musica(datetime(2020, 1, 1, 12), "A1", "Ana"),
+        _musica(datetime(2020, 12, 20, 12), "C1", "Carla"),
+        # 2021: nada dentro da janela.
+        _musica(datetime(2021, 12, 1, 12), "A1", "Ana"),
+    ]
+    return _con(tmp_path, dados)
+
+
+def test_wrapped_minutos_e_parcial(con_wrapped):
+    minutos = {m["ano"]: m for m in rodar(con_wrapped, "wrapped_minutos")}
+    assert list(minutos) == [2019, 2020]  # 2021 não tem nada na janela
+    m = minutos[2019]
+    assert (m["inicio"], m["fim"]) == ("2019-01-01", "2019-11-15")
+    # 3 + 3 + 5 + 10 min de música, 5 s de pulo e 30 min de podcast.
+    assert (m["minutos"], m["minutos_musica"], m["minutos_podcast"]) == (51, 21, 30)
+    assert m["parcial"] is True
+    assert minutos[2020]["parcial"] is False and minutos[2020]["minutos"] == 3
+
+
+def test_wrapped_recalculado_respeita_a_janela(con_wrapped):
+    top = rodar(con_wrapped, "wrapped_recalculado")
+    de_2019 = [(w["tipo"], w["posicao"], w["nome"], w["artista"]) for w in top if w["ano"] == 2019]
+    assert de_2019 == [
+        ("artista", 1, "Beto", None),  # 10 min
+        ("artista", 2, "Ana", None),  # 6 min
+        ("artista", 3, "Carla", None),  # 5 min
+        ("musica", 1, "A1", "Ana"),  # 2 escutas
+        ("musica", 2, "B1", "Beto"),  # 1 escuta, 10 min
+        ("musica", 3, "C1", "Carla"),  # 1 escuta, 5 min
+    ]
+    beto = next(w for w in top if w["nome"] == "Beto")
+    assert (beto["escutas"], beto["minutos"]) == (1, 10)
+    assert [(w["ano"], w["tipo"]) for w in top if w["ano"] == 2020] == [
+        (2020, "artista"),
+        (2020, "musica"),
+    ]
+
+
+def test_wrapped_fim_configuravel(con_wrapped):
+    registrar_janela_wrapped(con_wrapped, "11-16")
+    top = rodar(con_wrapped, "wrapped_recalculado")
+    musicas_2019 = [w["nome"] for w in top if w["ano"] == 2019 and w["tipo"] == "musica"]
+    assert musicas_2019[0] == "B2"  # as 3 escutas de 16/11 agora contam
+    (m,) = [m for m in rodar(con_wrapped, "wrapped_minutos") if m["ano"] == 2019]
+    assert m["fim"] == "2019-11-16" and m["minutos"] == 60
+    with pytest.raises(ValueError, match="MM-DD"):
+        registrar_janela_wrapped(con_wrapped, "16/11")
+
+
+def test_ranking_wrapped_vai_alem_do_top_5(con_wrapped):
+    ranking = ranking_wrapped(con_wrapped, limite=2)
+    assert {r["posicao"] for r in ranking} == {1, 2}
+    assert {"ano", "tipo", "posicao", "nome", "artista", "escutas", "minutos"} == set(ranking[0])
+
+
+def test_rodar_todas_com_wrapped_oficial(con_wrapped):
+    oficial = {
+        2019: {
+            "minutos": 50,
+            "artistas": ["beto", "Zeca"],
+            "musicas": [{"faixa": "a1", "artista": None}, {"faixa": "B1", "artista": "Ana"}],
+        },
+        2018: {"minutos": 10, "artistas": [], "musicas": []},
+    }
+    r = rodar_todas(con_wrapped, wrapped_oficial=oficial)
+    assert [(c["nome"], c["posicao_recalculada"]) for c in r["comparacao_wrapped"]] == [
+        ("beto", 1),
+        ("Zeca", None),  # só tem pulo na janela
+        ("a1", 1),
+        ("B1", None),  # B1 é do Beto, não da Ana
+    ]
+    assert r["comparacao_wrapped_minutos"] == [
+        {
+            "ano": 2018,
+            "minutos_oficial": 10,
+            "minutos_recalculado": None,
+            "diferenca": None,
+            "diferenca_pct": None,
+        },
+        {
+            "ano": 2019,
+            "minutos_oficial": 50,
+            "minutos_recalculado": 51,
+            "diferenca": 1,
+            "diferenca_pct": 0.02,
+        },
+    ]

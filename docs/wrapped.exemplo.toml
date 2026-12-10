@@ -1,0 +1,41 @@
+# Wrapped oficial de cada ano, digitado à mão, para comparar com a retrospectiva recalculada.
+#
+# Como usar: copie este arquivo para data/wrapped.toml (fica fora do git), troque os exemplos
+# pelos seus números e rode `retrospectiva gerar` (ou `privado`). O arquivo é lido sozinho
+# quando existe; `--wrapped OUTRO.toml` aponta outro e `--sem-wrapped` ignora.
+#
+# Onde achar os números:
+# - Ano atual: no app do Spotify, abra o Wrapped (banner na tela inicial em dezembro) e anote
+#   os cartões "Minutos ouvidos", "Top artistas" e "Top músicas".
+# - Anos antigos: spotify.com/wrapped às vezes ainda mostra o resumo; senão, as playlists
+#   "Suas músicas favoritas de AAAA" (Your Top Songs AAAA) na sua biblioteca têm as músicas
+#   na ordem do Wrapped. Os minutos de anos antigos costumam estar só em prints e posts antigos.
+#
+# Regras:
+# - Uma seção por ano: [2024]. Tudo dentro dela é opcional.
+# - minutos: número inteiro, sem aspas e sem ponto de milhar (41234, não "41.234").
+# - artistas e musicas: listas na ordem do cartão, do 1º para baixo. O cartão mostra 5;
+#   aceitamos até 10 (útil para quem copia da playlist "Suas músicas favoritas").
+# - Uma música pode ser só o nome ("Oceano") ou o nome com o artista
+#   ({ faixa = "Sozinho", artista = "Caetano Veloso" }). Com o artista, a comparação exige os
+#   dois; só com o nome, vale a melhor posição de qualquer faixa com esse nome.
+# - Acentos, maiúsculas e espaços extras não importam na comparação ("djavan" = "Djavan").
+#
+# A comparação usa a janela de 1º de janeiro a 15 de novembro, porque o Spotify não divulga o
+# corte e conta até "início/meados de novembro". Para mudar: `--wrapped-fim 10-31`.
+
+[2024]
+minutos = 41234
+artistas = ["Djavan", "Caetano Veloso", "Gal Costa", "Alceu Valença", "Belchior"]
+musicas = [
+    "Oceano",
+    { faixa = "Sozinho", artista = "Caetano Veloso" },
+    { faixa = "Como Nossos Pais", artista = "Belchior" },
+    "Anunciação",
+    "Vapor Barato",
+]
+
+[2023]
+# Só os minutos e os artistas: tudo bem deixar o resto de fora.
+minutos = 38990
+artistas = ["Caetano Veloso", "Djavan", "Novos Baianos"]

@@ -4,7 +4,7 @@ import zipfile
 import pytest
 
 from retrospectiva import generos as modulo_generos
-from retrospectiva.analises import ANALISES
+from retrospectiva.analises import ANALISES, COMPARACOES
 from retrospectiva.cli import eh_sintetico, main
 from retrospectiva.generos import cache_sintetico, gravar_cache
 from retrospectiva.sintetico import generos_sinteticos
@@ -30,7 +30,7 @@ def test_sintetico_e_gerar(tmp_path, capsys):
     doc = json.loads(saida.read_text("utf-8"))
     assert doc["meta"]["demonstracao"] is True
     assert doc["meta"]["fuso"] == "America/Fortaleza"
-    assert list(doc["analises"]) == ANALISES
+    assert list(doc["analises"]) == ANALISES + COMPARACOES
     assert parquet.exists()
     assert "escutas" in capsys.readouterr().out
 

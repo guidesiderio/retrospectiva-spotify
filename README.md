@@ -19,7 +19,10 @@ vira um JSON que alimenta um site estático com cara de encarte de disco.
 - o artista de cada **fase** (semestres seguidos com o mesmo líder);
 - estações do ano, taxa de pulo por artista, primeira vez que ouviu cada favorito;
 - descobertas por ano, sessões de escuta (pausa de 30 min fecha a sessão), plataformas e podcasts;
-- **gêneros** de cada ano (opcional, via MusicBrainz).
+- **gêneros** de cada ano (opcional, via MusicBrainz);
+- **o Wrapped oficial bate com a conta feita a partir do histórico?** (opcional, comparando com os
+  números que você digita de cada Wrapped);
+- e uma **playlist** com as músicas que voltaram, pronta para colar no Spotify.
 
 ## Arquitetura
 
@@ -28,7 +31,12 @@ flowchart LR
     Z["my_spotify_data.zip<br/>ou a pasta extraída"] --> I["ingestao.py<br/>read_json com esquema explícito,<br/>fuso America/Fortaleza,<br/>música × podcast × audiolivro"]
     S["sintetico.py<br/>gerador de 2016 a 2026<br/>(~100 mil reproduções)"] --> Z
     I --> P[("reproducoes.parquet<br/>data/processado/")]
-    I --> A["analises.py<br/>21 consultas em<br/>src/retrospectiva/sql/*.sql"]
+    I --> A["analises.py<br/>23 consultas em<br/>src/retrospectiva/sql/*.sql"]
+    W[("data/wrapped.toml<br/>Wrapped oficial digitado")] --> WP["wrapped.py<br/>janela 1º/jan a 15/nov,<br/>compara rankings e minutos"]
+    S -.->|Wrapped inventado| WE[("data/exemplo/wrapped.toml")]
+    WE --> WP
+    A --> WP
+    WP --> J
     I -->|artistas mais ouvidos| M["generos.py<br/>MusicBrainz, 1 req/s<br/>(só o nome do artista)"]
     M --> C[("data/generos.json<br/>cache")]
     S -.->|gêneros inventados| CE[("data/exemplo/generos.json")]
@@ -39,6 +47,7 @@ flowchart LR
     J -->|retrospectiva privado| L["privado/site/<br/>servido em 127.0.0.1"]
     D --> V["Vite + React + TS<br/>site/ → Vercel"]
     J -.->|arrastar o arquivo| V
+    J -->|retrospectiva playlist| PL["links .txt + .csv<br/>para colar no Spotify"]
 ```
 
 - **Python 3.12 + uv**, pacote em `src/retrospectiva/`, CLI `retrospectiva`.
@@ -81,7 +90,11 @@ Testes e lint:
 ```bash
 uv run ruff check . && uv run ruff format --check . && uv run pytest
 cd site && npm run lint && npm test && npm run build
+npx playwright install chromium   # só na primeira vez
+npm run test:e2e   # ponta a ponta: build de produção + Playwright + axe (acessibilidade)
 ```
+
+O CI (GitHub Actions) roda os três blocos: Python, site (lint, Vitest, build) e ponta a ponta.
 
 ### Com o seu histórico real
 
@@ -107,6 +120,37 @@ uv run retrospectiva gerar --entrada data/my_spotify_data.zip     # usa o cache 
 - Opcional: `MUSICBRAINZ_CONTATO=seu-email-ou-site` no ambiente entra no User-Agent, como o
   MusicBrainz recomenda.
 - `gerar` e `privado` aceitam `--generos outro.json` e `--sem-generos`.
+
+### Comparar com o Wrapped oficial (opcional)
+
+O Spotify não deixa baixar os números do Wrapped, então eles são digitados à mão num TOML curto:
+copie [`docs/wrapped.exemplo.toml`](docs/wrapped.exemplo.toml) para `data/wrapped.toml` (fora do
+git) e preencha os anos que tiver (minutos, top artistas, top músicas; tudo opcional).
+
+```bash
+uv run retrospectiva gerar --entrada data/my_spotify_data.zip   # usa data/wrapped.toml se existir
+```
+
+- A conta é refeita na **janela do Wrapped**: 1º de janeiro a 15 de novembro de cada ano (o Spotify
+  não divulga o corte; `--wrapped-fim 10-31` muda). Anos que o histórico não cobre inteiros saem
+  marcados como parciais.
+- Para cada item do seu Wrapped, o site mostra em que posição ele ficou no ranking recalculado
+  (até a 100ª), e a diferença de minutos em porcentagem.
+- Nomes são comparados sem acento, caixa e espaços extras; uma música pode vir só com o nome ou
+  com o artista (aí os dois precisam bater).
+- `gerar` e `privado` aceitam `--wrapped outro.toml` e `--sem-wrapped`.
+
+### Playlist das músicas que voltaram
+
+```bash
+uv run retrospectiva playlist   # lê saida/retrospectiva.json
+```
+
+Grava `saida/playlist-musicas-que-voltaram.txt` (um link `open.spotify.com/track/...` por linha)
+e um `.csv` com faixa, artista e link. No Spotify para computador, crie uma playlist vazia, copie
+o conteúdo do `.txt` e cole na lista com Ctrl+V. Nada é enviado ao Spotify pelo programa: criar a
+playlist pela API exigiria um app de desenvolvedor com Premium (ver
+[DECISOES](docs/DECISOES.md)). O site também tem o botão "Copiar links da playlist" na faixa das músicas que voltaram.
 
 ### Modo privado
 
@@ -146,8 +190,10 @@ alguém real. Servem para mostrar o que a retrospectiva entrega.
 | Artista mais ouvido | Quarto 302 (3.211 escutas, 195 h) |
 | Música que mais tempo ficou sumida | "Lua da Meia-Noite", 5 anos (2019 → 2024) |
 | Gêneros mais ouvidos | indie (731 h), mpb (717 h), pop (581 h) |
+| Wrapped "oficial" (inventado) × recalculado, 2022 a 2026 | 47 de 50 itens do top 5 oficial no top 5 recalculado; minutos 2,4% a 6,2% fora |
+| Músicas que voltaram (playlist) | 30 |
 
-A ingestão e as 21 análises sobre ~100 mil registros levam poucos segundos num notebook.
+A ingestão e as 23 análises sobre ~100 mil registros levam poucos segundos num notebook.
 
 ## Limitações
 
@@ -163,3 +209,8 @@ A ingestão e as 21 análises sobre ~100 mil registros levam poucos segundos num
 - Gêneros dependem do MusicBrainz: artistas pequenos ou com nome ambíguo podem ficar sem gênero
   (o site mostra a cobertura) e cada artista conta só no gênero mais votado. A busca exige nome
   idêntico (ignorando acento e caixa), então grafias diferentes não casam.
+- A comparação com o Wrapped depende de números digitados e de um corte de janela estimado
+  (15 de novembro); o Spotify também conta coisas que o histórico estendido pode não trazer, e
+  arredonda. Diferenças de alguns por cento nos minutos são esperadas.
+- A playlist sai como lista de links para colar: o programa não cria a playlist sozinho, e colar
+  vários links de uma vez só funciona no app para computador.

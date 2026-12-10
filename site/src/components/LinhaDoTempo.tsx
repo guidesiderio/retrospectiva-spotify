@@ -36,12 +36,14 @@ export function LinhaDoTempo({ analises, ano, aoEscolherAno }: Props) {
 
   return (
     <div className="mensal">
-      <div
-        className="mensal-barras"
-        style={{ gridTemplateColumns: colunas }}
-        role="img"
-        aria-label={`Horas de escuta por mês. O mês com mais escuta foi ${MESES[pico.mes - 1]} de ${pico.ano}, com ${fmtHoras(pico.horas)}.`}
-      >
+      {/* As colunas são atalhos de mouse (o teclado usa os botões de ano logo abaixo); por isso
+          ficam escondidas do leitor de tela, que recebe o resumo em texto. Um role="img" em volta
+          de botões seria controle aninhado (regra nested-interactive do axe). */}
+      <p className="sr-only">
+        Horas de escuta por mês. O mês com mais escuta foi {MESES[pico.mes - 1]} de {pico.ano}, com{' '}
+        {fmtHoras(pico.horas)}.
+      </p>
+      <div className="mensal-barras" style={{ gridTemplateColumns: colunas }}>
         <div className="mensal-grade" aria-hidden="true">
           {[0.5, 1].map((f) => (
             <div key={f} style={{ bottom: `${f * 100}%` }}>

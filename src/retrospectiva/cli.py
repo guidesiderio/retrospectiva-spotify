@@ -1,9 +1,11 @@
-"""Linha de comando: `retrospectiva gerar | sintetico | demo | generos | privado`."""
+"""Linha de comando: `retrospectiva gerar | sintetico | demo | generos | privado | playlist`."""
 
 from __future__ import annotations
 
 import argparse
+import csv
 import json
+import re
 import subprocess
 import sys
 import time
@@ -14,7 +16,7 @@ from pathlib import Path
 import duckdb
 
 from retrospectiva import FUSO_PADRAO, __version__
-from retrospectiva.analises import rodar_todas
+from retrospectiva.analises import preparar, ranking_wrapped, rodar, rodar_todas
 from retrospectiva.generos import (
     CACHE_PADRAO,
     INTERVALO_S,
@@ -34,6 +36,19 @@ from retrospectiva.privado import (
     servir,
 )
 from retrospectiva.sintetico import generos_sinteticos, gerar_zip
+from retrospectiva.wrapped import (
+    ARQUIVO_PADRAO as WRAPPED_PADRAO,
+)
+from retrospectiva.wrapped import (
+    FIM_PADRAO as WRAPPED_FIM_PADRAO,
+)
+from retrospectiva.wrapped import (
+    gravar_wrapped_sintetico,
+    ler_wrapped,
+    resumo_comparacao,
+    validar_fim,
+    wrapped_sintetico,
+)
 
 MARCADOR_SINTETICO = "LEIA-ME-SINTETICO.txt"
 SAIDA_PADRAO = Path("saida/retrospectiva.json")
@@ -42,6 +57,8 @@ ZIP_EXEMPLO = Path("data/exemplo/my_spotify_data.zip")
 JSON_SITE = Path("site/public/dados/retrospectiva.json")
 JSON_PRIVADO = Path("privado/retrospectiva.json")
 GENEROS_EXEMPLO = Path("data/exemplo/generos.json")
+WRAPPED_EXEMPLO = Path("data/exemplo/wrapped.toml")
+PLAYLIST_PADRAO = Path("saida/playlist-musicas-que-voltaram.txt")
 # A demonstração grava o Parquet à parte para não sobrescrever o do histórico real.
 PARQUET_EXEMPLO = Path("data/exemplo/reproducoes.parquet")
 LIMITE_GENEROS = 200
@@ -68,21 +85,36 @@ def resolver_generos(caminho: Path | None, desligar: bool = False) -> Path | Non
     return CACHE_PADRAO if CACHE_PADRAO.exists() else None
 
 
+def resolver_wrapped(caminho: Path | None, desligar: bool = False) -> Path | None:
+    """Wrapped oficial a usar: o informado, senão `data/wrapped.toml` se existir."""
+    if desligar:
+        return None
+    if caminho is not None:
+        if not caminho.exists():
+            raise FileNotFoundError(f"Arquivo do Wrapped oficial não encontrado: {caminho}")
+        return caminho
+    return WRAPPED_PADRAO if WRAPPED_PADRAO.exists() else None
+
+
 def gerar(
     entrada: Path,
     saida: Path = SAIDA_PADRAO,
     parquet: Path | None = PARQUET_PADRAO,
     fuso: str = FUSO_PADRAO,
     generos: Path | None = None,
+    wrapped: Path | None = None,
+    wrapped_fim: str = WRAPPED_FIM_PADRAO,
 ) -> dict:
     """Ingestão + análises + exportação do JSON que o site lê."""
     inicio = time.perf_counter()
+    validar_fim(wrapped_fim)
+    oficial = ler_wrapped(wrapped) if wrapped is not None else None
     con = carregar(entrada, fuso=fuso)
     if parquet is not None:
         exportar_parquet(con, parquet)
     cache = ler_cache(generos) if generos is not None else None
     mapa = genero_principal(cache) if cache else None
-    analises = rodar_todas(con, mapa)
+    analises = rodar_todas(con, mapa, wrapped_fim, oficial["anos"] if oficial else None)
     documento = {
         "meta": {
             "versao": __version__,
@@ -92,6 +124,16 @@ def gerar(
             "generos": (
                 {"fonte": cache.get("fonte", "?"), "artistas": len(mapa or {})} if cache else None
             ),
+            "wrapped": (
+                {
+                    "fonte": oficial["fonte"],
+                    "anos": list(oficial["anos"]),
+                    "fim_janela": wrapped_fim,
+                }
+                if oficial
+                else None
+            ),
+            "wrapped_fim": wrapped_fim,
         },
         "analises": analises,
     }
@@ -103,7 +145,101 @@ def gerar(
         f"({geral['primeiro_dia']} a {geral['ultimo_dia']}). "
         f"JSON em {saida} ({time.perf_counter() - inicio:.1f} s)."
     )
+    if oficial:
+        batem, total = resumo_comparacao(analises["comparacao_wrapped"])
+        print(
+            f"Wrapped oficial ({wrapped}): {len(oficial['anos'])} ano(s); {batem} de {total} "
+            f"itens do top 5 oficial estão no top 5 recalculado (janela até {wrapped_fim})."
+        )
     return documento
+
+
+def demo(seed: int, saida: Path) -> dict:
+    """Histórico sintético + gêneros + Wrapped "oficial" sintético + JSON do site."""
+    zip_demo = gerar_zip(ZIP_EXEMPLO, seed=seed)
+    gravar_cache(GENEROS_EXEMPLO, cache_sintetico(generos_sinteticos(seed)))
+    # O Wrapped "oficial" sintético sai do ranking recalculado, com perturbações.
+    con = carregar(zip_demo)
+    preparar(con)
+    ranking = ranking_wrapped(con, limite=10)
+    oficial = wrapped_sintetico(ranking, rodar(con, "wrapped_minutos"), seed=seed)
+    con.close()
+    gravar_wrapped_sintetico(WRAPPED_EXEMPLO, oficial, seed=seed)
+    return gerar(zip_demo, saida, PARQUET_EXEMPLO, generos=GENEROS_EXEMPLO, wrapped=WRAPPED_EXEMPLO)
+
+
+# spotify:track:<id>, com o id de 22 caracteres em base 62 que o Spotify usa.
+URI_FAIXA = re.compile(r"spotify:track:([0-9A-Za-z]{22})")
+
+
+def links_playlist(musicas: list[dict]) -> list[str]:
+    """Links `https://open.spotify.com/track/<id>` na ordem dada, sem repetir, ignorando
+    URIs nulas ou fora do formato."""
+    links: list[str] = []
+    for m in musicas:
+        uri = m.get("faixa_uri") if isinstance(m, dict) else None
+        achou = URI_FAIXA.fullmatch(uri.strip()) if isinstance(uri, str) else None
+        if achou:
+            link = f"https://open.spotify.com/track/{achou.group(1)}"
+            if link not in links:
+                links.append(link)
+    return links
+
+
+def playlist(json_entrada: Path, saida: Path = PLAYLIST_PADRAO) -> list[str]:
+    """Do JSON já gerado, escreve os links das músicas que voltaram (.txt) e uma tabela (.csv)."""
+    if not json_entrada.exists():
+        raise FileNotFoundError(
+            f"JSON não encontrado: {json_entrada}. Rode antes `retrospectiva gerar`."
+        )
+    documento = json.loads(json_entrada.read_text("utf-8"))
+    analises = documento.get("analises") if isinstance(documento, dict) else None
+    musicas = analises.get("musicas_que_voltaram") if isinstance(analises, dict) else None
+    if not isinstance(musicas, list):
+        raise ValueError(f"{json_entrada} não tem a análise musicas_que_voltaram.")
+    if musicas and not any(isinstance(m, dict) and "faixa_uri" in m for m in musicas):
+        raise ValueError(
+            f"{json_entrada} é de uma versão antiga, sem faixa_uri. Gere de novo com "
+            "`retrospectiva gerar`."
+        )
+    tabela = saida.with_suffix(".csv")
+    if tabela == saida:
+        raise ValueError(
+            f"--saida {saida} termina em .csv; use .txt (a tabela vai ao lado, em .csv)."
+        )
+    links = links_playlist(musicas)
+    por_link = {}
+    for m in musicas:
+        (link,) = links_playlist([m]) or [None]
+        if link and link not in por_link:
+            por_link[link] = m
+
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    saida.write_text("".join(f"{link}\n" for link in links), "utf-8")
+    with tabela.open("w", encoding="utf-8-sig", newline="") as f:
+        escritor = csv.writer(f)
+        escritor.writerow(["faixa", "artista", "link"])
+        for link in links:
+            escritor.writerow([por_link[link].get("faixa"), por_link[link].get("artista"), link])
+
+    print(f"{len(links)} músicas que voltaram: links em {saida} e tabela em {tabela}.")
+    if (documento.get("meta") or {}).get("demonstracao"):
+        print(
+            "Atenção: este JSON é de demonstração. Os links são inventados e não abrem "
+            "nenhuma música."
+        )
+    if links:
+        print(
+            "Para criar a playlist no Spotify para computador:\n"
+            '  1. Crie uma playlist nova (botão + ao lado de "Sua Biblioteca").\n'
+            f"  2. Abra {saida.name}, selecione tudo (Ctrl+A) e copie (Ctrl+C).\n"
+            "  3. Clique na lista vazia da playlist e cole com Ctrl+V: o app aceita colar links "
+            "de faixas.\n"
+            "No celular não dá para colar vários links de uma vez."
+        )
+    else:
+        print("Nenhuma música com link válido; a playlist ficaria vazia.")
+    return links
 
 
 def artistas_mais_ouvidos(entrada: Path, limite: int, fuso: str = FUSO_PADRAO) -> list[str]:
@@ -161,6 +297,7 @@ def _parser() -> argparse.ArgumentParser:
     g.add_argument("--sem-parquet", action="store_true", help="não grava o Parquet")
     g.add_argument("--fuso", default=FUSO_PADRAO, help=f"fuso horário (padrão: {FUSO_PADRAO})")
     _opcoes_generos(g)
+    _opcoes_wrapped(g)
 
     s = sub.add_parser("sintetico", help="gera um histórico sintético no formato do Spotify")
     s.add_argument("--saida", type=Path, default=ZIP_EXEMPLO, help=f"padrão: {ZIP_EXEMPLO}")
@@ -184,6 +321,14 @@ def _parser() -> argparse.ArgumentParser:
         help=f"quantos artistas, dos mais ouvidos (padrão: {LIMITE_GENEROS})",
     )
     e.add_argument("--fuso", default=FUSO_PADRAO, help=argparse.SUPPRESS)
+    pl = sub.add_parser(
+        "playlist",
+        help="links das músicas que voltaram, para colar numa playlist do Spotify",
+    )
+    pl.add_argument("--json", type=Path, default=SAIDA_PADRAO, help=f"padrão: {SAIDA_PADRAO}")
+    pl.add_argument(
+        "--saida", type=Path, default=PLAYLIST_PADRAO, help=f"padrão: {PLAYLIST_PADRAO}"
+    )
     v = sub.add_parser(
         "privado",
         help="gera o JSON real e monta o site só nesta máquina (nada é publicado)",
@@ -196,6 +341,7 @@ def _parser() -> argparse.ArgumentParser:
     v.add_argument("--sem-servir", action="store_true", help="só monta a pasta, sem servidor")
     v.add_argument("--dist", type=Path, default=DIST_PADRAO, help=argparse.SUPPRESS)
     _opcoes_generos(v)
+    _opcoes_wrapped(v)
     return p
 
 
@@ -209,10 +355,27 @@ def _opcoes_generos(p: argparse.ArgumentParser) -> None:
     p.add_argument("--sem-generos", action="store_true", help="ignora o cache de gêneros")
 
 
+def _opcoes_wrapped(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--wrapped",
+        type=Path,
+        default=None,
+        help=f"Wrapped oficial digitado, em TOML (padrão: {WRAPPED_PADRAO}, se existir)",
+    )
+    p.add_argument("--sem-wrapped", action="store_true", help="ignora o Wrapped oficial")
+    p.add_argument(
+        "--wrapped-fim",
+        default=WRAPPED_FIM_PADRAO,
+        metavar="MM-DD",
+        help=f"último dia contado pelo Wrapped de cada ano (padrão: {WRAPPED_FIM_PADRAO})",
+    )
+
+
 def privado(args: argparse.Namespace) -> Path:
     json_real = args.destino.parent / JSON_PRIVADO.name
     cache = resolver_generos(args.generos, args.sem_generos)
-    gerar(args.entrada, json_real, PARQUET_PADRAO, args.fuso, cache)
+    wrapped = resolver_wrapped(args.wrapped, args.sem_wrapped)
+    gerar(args.entrada, json_real, PARQUET_PADRAO, args.fuso, cache, wrapped, args.wrapped_fim)
     dist = args.dist if args.sem_build else construir_site()
     destino = montar_site_privado(json_real, dist, args.destino)
     print(f"Site privado montado em {destino}")
@@ -227,20 +390,21 @@ def main(argv: list[str] | None = None) -> int:
         if args.comando == "gerar":
             parquet = None if args.sem_parquet else args.parquet
             cache = resolver_generos(args.generos, args.sem_generos)
-            gerar(args.entrada, args.saida, parquet, args.fuso, cache)
+            wrapped = resolver_wrapped(args.wrapped, args.sem_wrapped)
+            gerar(args.entrada, args.saida, parquet, args.fuso, cache, wrapped, args.wrapped_fim)
         elif args.comando == "sintetico":
             destino = gerar_zip(args.saida, seed=args.seed, alvo=args.reproducoes)
             print(f"Histórico sintético gravado em {destino}")
         elif args.comando == "demo":
-            zip_demo = gerar_zip(ZIP_EXEMPLO, seed=args.seed)
-            gravar_cache(GENEROS_EXEMPLO, cache_sintetico(generos_sinteticos(args.seed)))
-            gerar(zip_demo, args.saida, PARQUET_EXEMPLO, generos=GENEROS_EXEMPLO)
+            demo(args.seed, args.saida)
         elif args.comando == "generos":
             if args.limite < 1:
                 raise ValueError("--limite precisa ser pelo menos 1.")
             generos(args)
         elif args.comando == "privado":
             privado(args)
+        elif args.comando == "playlist":
+            playlist(args.json, args.saida)
     except (
         FileNotFoundError,
         ValueError,

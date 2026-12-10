@@ -32,5 +32,13 @@ Python 3.12 + uv, DuckDB, gerador de dados sintéticos realista (gostos que muda
 
 ## Melhorias futuras
 
-- Comparar a retrospectiva própria com os Wrapped oficiais de cada ano.
-- Playlist automática das "músicas que voltaram".
+- [x] Comparar a retrospectiva própria com os Wrapped oficiais de cada ano (2026-12-10: arquivo
+  `data/wrapped.toml` digitado, janela 1º/jan a 15/nov, faixa "Você × Wrapped" no site).
+- [x] Playlist automática das "músicas que voltaram" (2026-12-10: `retrospectiva playlist` e botão
+  no site geram links para colar no Spotify; a API exigiria conta de desenvolvedor com Premium).
+- [x] Testes de ponta a ponta do site (Playwright + axe nos dois temas) e job `e2e` no CI
+  (2026-12-10).
+- [ ] Rodar com o histórico real e ajustar a ingestão ao PDF do Spotify (depende do Guilherme).
+- [ ] Linha do tempo de "eras" musicais por gênero (precisa do cache de gêneros do histórico real
+  para fazer sentido).
+- [ ] Comparar dois períodos à escolha no site (ex.: graduação × ensino médio).

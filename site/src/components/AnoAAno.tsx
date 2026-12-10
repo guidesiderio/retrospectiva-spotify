@@ -18,9 +18,14 @@ interface Props {
   aoEscolherAno: (ano: number) => void
 }
 
-export function SeletorAnos({ anos, ano, aoEscolherAno }: Omit<Props, 'analises'>) {
+export function SeletorAnos({
+  anos,
+  ano,
+  aoEscolherAno,
+  rotulo = 'Escolha o ano',
+}: Omit<Props, 'analises'> & { rotulo?: string }) {
   return (
-    <div className="seletor-anos" role="group" aria-label="Escolha o ano">
+    <div className="seletor-anos" role="group" aria-label={rotulo}>
       {anos.map((a) => (
         <button
           type="button"
