@@ -2,6 +2,12 @@
 
 Entradas mais recentes no topo.
 
+## 2026-12-10 20:40 — fechamento da fábrica
+
+A fábrica de projetos foi encerrada a pedido do Guilherme. O supervisor tinha parado às 17:50 com sessões cortadas pelo limite de uso; o trabalho que ficou sem commit foi conferido (testes e lint passando) e commitado na sessão de fechamento. Não há mais sessões automáticas.
+
+- Commitada a análise `artistas_por_ano` (além do top 10) com teste. 54+ testes em Python e 42 no site passando.
+
 ## 2026-12-10 07:00 — revisão independente
 
 **Como revisei:** segui o README do zero (uv sync, ruff, pytest, `demo`, `gerar`, `privado
