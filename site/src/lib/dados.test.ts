@@ -6,7 +6,10 @@ import {
   fmtData,
   fmtHora,
   fmtHoras,
+  coberturaTotal,
+  fatiasComCobertura,
   fraseDoAno,
+  generosComOutros,
   limitesFases,
   matrizCalor,
   ordemPlataformas,
@@ -43,6 +46,9 @@ function analisesVazias(): Analises {
     podcasts: [],
     estacoes: [],
     descobertas: [],
+    generos_por_ano: [],
+    generos_geral: [],
+    cobertura_generos: [],
   }
 }
 
@@ -75,6 +81,7 @@ describe('validarRetrospectiva', () => {
       gerado_em: '',
       fuso: 'America/Fortaleza',
       demonstracao: false,
+      generos: null,
     })
   })
 
@@ -240,5 +247,77 @@ describe('textos', () => {
     const linhas = quebrarLinhas('残酷な天使のテーゼ', 5, medir, 1)
     expect(linhas).toEqual(['残酷な天…'])
     expect(quebrarLinhas('ok supercalifragilístico', 6, medir, 2)).toEqual(['ok', 'super…'])
+  })
+})
+
+describe('gêneros', () => {
+  const linha = (ano: number, genero: string, horas: number, participacao: number, cobertura = 1) => ({
+    ano,
+    genero,
+    horas,
+    participacao,
+    cobertura,
+  })
+
+  it('separa os mais ouvidos e soma o resto em "outros"', () => {
+    const { ordem, fatias } = generosComOutros(
+      [
+        linha(2020, 'mpb', 10, 0.5, 0.8),
+        linha(2020, 'rap', 6, 0.3, 0.8),
+        linha(2020, 'jazz', 4, 0.2, 0.8),
+        linha(2021, 'rap', 9, 0.9),
+        linha(2021, 'samba', 1, 0.1),
+      ],
+      2,
+    )
+    expect(ordem).toEqual(['rap', 'mpb', 'outros'])
+    expect(fatias.filter((f) => f.ano === 2021)).toEqual([
+      { ano: 2021, nome: 'rap', horas: 9, participacao: 0.9 },
+      { ano: 2021, nome: 'outros', horas: 1, participacao: 0.1 },
+    ])
+  })
+
+  it('não cria "outros" quando cabem todos', () => {
+    const { ordem } = generosComOutros([linha(2020, 'mpb', 1, 1)])
+    expect(ordem).toEqual(['mpb'])
+  })
+
+  it('cobertura total conta os anos sem nenhum gênero conhecido', () => {
+    const c = coberturaTotal([
+      { ano: 2015, horas_musica: 1, horas_com_genero: 0, cobertura: 0 },
+      { ano: 2016, horas_musica: 2, horas_com_genero: 2, cobertura: 1 },
+    ])
+    expect(c).toBeCloseTo(2 / 3)
+    expect(coberturaTotal([])).toBe(0)
+  })
+
+  it('reescala as fatias pela cobertura e mostra a parte sem gênero', () => {
+    const fatias = fatiasComCobertura(
+      [{ ano: 2016, nome: 'indie', horas: 2, participacao: 1 }],
+      [
+        { ano: 2015, horas_musica: 3, horas_com_genero: 0, cobertura: 0 },
+        { ano: 2016, horas_musica: 10, horas_com_genero: 2, cobertura: 0.2 },
+      ],
+    )
+    expect(fatias).toEqual([
+      { ano: 2015, nome: 'sem gênero conhecido', horas: 3, participacao: 1 },
+      { ano: 2016, nome: 'indie', horas: 2, participacao: 0.2 },
+      { ano: 2016, nome: 'sem gênero conhecido', horas: 8, participacao: 0.8 },
+    ])
+  })
+
+  it('a demonstração traz gêneros sintéticos com cobertura total', () => {
+    expect(demo.meta.generos).toEqual({ fonte: 'sintetico', artistas: 122 })
+    expect(demo.analises.generos_geral.length).toBeGreaterThan(5)
+    expect(coberturaTotal(demo.analises.cobertura_generos)).toBeCloseTo(1, 2)
+  })
+
+  it('arquivos antigos sem gêneros continuam válidos', () => {
+    const bruto = JSON.parse(JSON.stringify(demo))
+    delete bruto.meta.generos
+    delete bruto.analises.generos_por_ano
+    const r = validarRetrospectiva(bruto)
+    expect(r.meta.generos).toBeNull()
+    expect(r.analises.generos_por_ano).toEqual([])
   })
 })

@@ -18,7 +18,8 @@ vira um JSON que alimenta um site estático com cara de encarte de disco.
 - **músicas que voltaram** depois de anos sumidas;
 - o artista de cada **fase** (semestres seguidos com o mesmo líder);
 - estações do ano, taxa de pulo por artista, primeira vez que ouviu cada favorito;
-- descobertas por ano, sessões de escuta (pausa de 30 min fecha a sessão), plataformas e podcasts.
+- descobertas por ano, sessões de escuta (pausa de 30 min fecha a sessão), plataformas e podcasts;
+- **gêneros** de cada ano (opcional, via MusicBrainz).
 
 ## Arquitetura
 
@@ -27,7 +28,9 @@ flowchart LR
     Z["my_spotify_data.zip<br/>ou a pasta extraída"] --> I["ingestao.py<br/>read_json com esquema explícito,<br/>fuso America/Fortaleza,<br/>música × podcast × audiolivro"]
     S["sintetico.py<br/>gerador de 2016 a 2026<br/>(~100 mil reproduções)"] --> Z
     I --> P[("reproducoes.parquet<br/>data/processado/")]
-    I --> A["analises.py<br/>18 consultas em<br/>src/retrospectiva/sql/*.sql"]
+    I --> A["analises.py<br/>21 consultas em<br/>src/retrospectiva/sql/*.sql"]
+    M["generos.py<br/>MusicBrainz, 1 req/s<br/>(só o nome do artista)"] --> C[("data/generos.json<br/>cache")]
+    C --> A
     A --> J["retrospectiva.json"]
     J -->|retrospectiva demo| D["site/public/dados/<br/>(sintético, publicado)"]
     J -->|retrospectiva privado| L["privado/site/<br/>servido em 127.0.0.1"]
@@ -84,6 +87,23 @@ cd site && npm run lint && npm test && npm run build
    e arraste `saida/retrospectiva.json` para o site publicado: o arquivo é lido no navegador e não
    é enviado para lugar nenhum.
 
+### Gêneros (opcional)
+
+O histórico do Spotify não traz gênero. Este comando busca no [MusicBrainz](https://musicbrainz.org)
+(API aberta, sem conta) o gênero dos artistas mais ouvidos e guarda em `data/generos.json`:
+
+```bash
+uv run retrospectiva generos --entrada data/my_spotify_data.zip   # 200 artistas, ~8 min na 1ª vez
+uv run retrospectiva gerar --entrada data/my_spotify_data.zip     # usa o cache se existir
+```
+
+- Só o **nome do artista** sai do computador; o resto do histórico não.
+- Respeita o limite de 1 requisição por segundo; Ctrl+C interrompe sem perder o que já veio, e
+  rodar de novo só consulta quem falta. `--limite N` muda quantos artistas.
+- Opcional: `MUSICBRAINZ_CONTATO=seu-email-ou-site` no ambiente entra no User-Agent, como o
+  MusicBrainz recomenda.
+- `gerar` e `privado` aceitam `--generos outro.json` e `--sem-generos`.
+
 ### Modo privado
 
 ```bash
@@ -117,8 +137,9 @@ alguém real. Servem para mostrar o que a retrospectiva entrega.
 | Artistas / faixas diferentes | 122 / 1.648 |
 | Artista mais ouvido | Quarto 302 (3.211 escutas, 195 h) |
 | Música que mais tempo ficou sumida | "Lua da Meia-Noite", 5 anos (2019 → 2024) |
+| Gêneros mais ouvidos | indie (731 h), mpb (717 h), pop (581 h) |
 
-A ingestão e as 18 análises sobre ~100 mil registros levam poucos segundos num notebook.
+A ingestão e as 21 análises sobre ~100 mil registros levam poucos segundos num notebook.
 
 ## Limitações
 
@@ -130,5 +151,6 @@ A ingestão e as 18 análises sobre ~100 mil registros levam poucos segundos num
   horário de casa.
 - Registros antigos não têm `skipped`; o pulo é inferido por `reason_end` + menos de 30 s.
 - "Fase da vida" é o líder de cada semestre, sem saber de datas pessoais (mudança, formatura).
-- Sem gêneros musicais: o histórico não traz gênero. Veja a ideia de enriquecimento em
-  [`docs/DECISOES.md`](docs/DECISOES.md).
+- Gêneros dependem do MusicBrainz: artistas pequenos ou com nome ambíguo podem ficar sem gênero
+  (o site mostra a cobertura) e cada artista conta só no gênero mais votado. A busca exige nome
+  idêntico (ignorando acento e caixa), então grafias diferentes não casam.

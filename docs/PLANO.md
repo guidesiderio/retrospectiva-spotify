@@ -28,7 +28,7 @@ Python 3.12 + uv, DuckDB, gerador de dados sintéticos realista (gostos que muda
 ## Extras
 
 - [x] Modo "privado": gerar o site localmente com os dados reais sem publicar.
-- [ ] Enriquecimento opcional com gêneros via API do Spotify (só se não exigir conta nova; senão registrar como ideia).
+- [x] Enriquecimento opcional com gêneros via API do Spotify (só se não exigir conta nova; senão registrar como ideia). Feito com o MusicBrainz, que não exige conta (a API do Spotify exige app com Premium; ver DECISOES).
 
 ## Melhorias futuras
 

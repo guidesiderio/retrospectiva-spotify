@@ -37,6 +37,13 @@ Alternativa sem Node.js: `uv run retrospectiva gerar --entrada data/my_spotify_d
 o `saida/retrospectiva.json` para https://retrospectiva-spotify.vercel.app (botão "Meus dados").
 O arquivo é lido no navegador e não é enviado.
 
+Para ver também os gêneros (opcional, uns 8 minutos na primeira vez, só os nomes dos artistas vão
+para o MusicBrainz), rode antes do `privado`:
+
+```bash
+uv run retrospectiva generos --entrada data/my_spotify_data.zip
+```
+
 **Depois de rodar**, confira o PDF `Read Me First - Extended Streaming History.pdf` que vem no
 zip. Se algum campo mudou de nome, avise numa próxima sessão (ou anote em `docs/dados.md`) para
 ajustar a ingestão.

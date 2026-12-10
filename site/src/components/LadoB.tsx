@@ -7,11 +7,20 @@ import {
   fmtHoras,
   fmtInteiro,
   fmtPct,
+  coberturaTotal,
+  fatiasComCobertura,
+  generosComOutros,
+  OUTROS,
+  SEM_GENERO,
   ordemPlataformas,
   plural,
 } from '../lib/dados'
+import type { FatiaAno } from '../lib/dados'
 import type {
   ArtistaEstacao,
+  CoberturaGenero,
+  GeneroAno,
+  GeneroGeral,
   MaiorSessao,
   MusicaQueVoltou,
   PlataformaAno,
@@ -20,6 +29,7 @@ import type {
   PuloArtista,
   SessoesAno,
 } from '../lib/tipos'
+import { Ranking } from './Faixa'
 import { useDica } from './usarDica'
 
 export function Voltaram({ musicas }: { musicas: MusicaQueVoltou[] }) {
@@ -194,44 +204,71 @@ export function Maratonas({ sessoes, porAno }: { sessoes: MaiorSessao[]; porAno:
   )
 }
 
-export function Plataformas({ linhas }: { linhas: PlataformaAno[] }) {
+interface PropsBarras {
+  fatias: FatiaAno[]
+  ordem: string[]
+  /** Nome da coluna e do resumo da tabela ("plataforma", "gênero"). */
+  rotulo: string
+  /** Nome do grupo cinza que junta o que não ganhou cor. */
+  outros: string
+  /** Fatias com este nome saem tracejadas, sem cor (ex.: horas sem gênero conhecido). */
+  vazio?: string
+}
+
+/** Uma barra por ano dividida em fatias; até 6 cores fixas, o resto em cinza. */
+function BarrasPorAno({ fatias, ordem, rotulo, outros, vazio }: PropsBarras) {
   const dica = useDica()
-  const ordem = useMemo(() => ordemPlataformas(linhas), [linhas])
-  // Até 6 cores fixas; o que passar disso vira "Outras" em cinza (nunca uma cor gerada).
-  const cor = (p: string) => {
-    const i = ordem.indexOf(p)
-    return i >= 0 && i < 6 ? `var(--serie-${i + 1})` : 'var(--tinta-3)'
+  const coloridos = ordem.filter((n) => n !== OUTROS && n !== vazio).slice(0, 6)
+  const temCinza = ordem.some((n) => !coloridos.includes(n) && n !== vazio)
+  const temVazio = vazio !== undefined && fatias.some((f) => f.nome === vazio)
+  // Nunca uma cor gerada: o que passa de 6 (ou "outros") fica cinza.
+  const cor = (n: string) => {
+    const i = coloridos.indexOf(n)
+    return i >= 0 ? `var(--serie-${i + 1})` : 'var(--tinta-3)'
   }
-  const anos = [...new Set(linhas.map((l) => l.ano))].sort((a, b) => a - b)
+  const nomeVisivel = (n: string) => (n === OUTROS ? outros : n)
+  // A fatia vazia vai sempre para o fim da barra.
+  const posicao = (n: string) => (n === vazio ? ordem.length + 1 : ordem.indexOf(n))
+  const anos = [...new Set(fatias.map((l) => l.ano))].sort((a, b) => a - b)
   return (
     <div>
       <div className="legenda">
-        {ordem.slice(0, 6).map((p) => (
+        {coloridos.map((p) => (
           <span key={p}>
             <i style={{ background: cor(p) }} />
             {p}
           </span>
         ))}
-        {ordem.length > 6 && (
+        {temCinza && (
           <span>
             <i style={{ background: 'var(--tinta-3)' }} />
-            Outras
+            {outros}
+          </span>
+        )}
+        {temVazio && (
+          <span>
+            <i className="fatia-vazia" />
+            {vazio}
           </span>
         )}
       </div>
       {anos.map((ano) => {
-        const doAno = linhas
+        const doAno = fatias
           .filter((l) => l.ano === ano)
-          .sort((a, b) => ordem.indexOf(a.plataforma) - ordem.indexOf(b.plataforma))
+          .sort((a, b) => posicao(a.nome) - posicao(b.nome))
         return (
           <div className="plat-linha" key={ano}>
             <span>{ano}</span>
             <div className="plat-barra">
               {doAno.map((l) => (
                 <i
-                  key={l.plataforma}
-                  style={{ width: `${l.participacao * 100}%`, background: cor(l.plataforma) }}
-                  {...dica(`${l.plataforma} em ${ano}`, [
+                  key={l.nome}
+                  className={l.nome === vazio ? 'fatia-vazia' : undefined}
+                  style={{
+                    width: `${l.participacao * 100}%`,
+                    background: l.nome === vazio ? undefined : cor(l.nome),
+                  }}
+                  {...dica(`${nomeVisivel(l.nome)} em ${ano}`, [
                     `${fmtPct(l.participacao)} do ano`,
                     fmtHoras(l.horas),
                   ])}
@@ -242,22 +279,22 @@ export function Plataformas({ linhas }: { linhas: PlataformaAno[] }) {
         )
       })}
       <details className="ver-tabela">
-        <summary>Ver tabela de plataformas</summary>
+        <summary>Ver tabela de {rotulo}s</summary>
         <div className="tabela-rolagem">
           <table className="tabela">
             <thead>
               <tr>
                 <th>Ano</th>
-                <th>Plataforma</th>
+                <th>{rotulo[0].toUpperCase() + rotulo.slice(1)}</th>
                 <th className="num">Horas</th>
                 <th className="num">Parte do ano</th>
               </tr>
             </thead>
             <tbody>
-              {linhas.map((l) => (
-                <tr key={`${l.ano}-${l.plataforma}`}>
+              {fatias.map((l) => (
+                <tr key={`${l.ano}-${l.nome}`}>
                   <td>{l.ano}</td>
-                  <td>{l.plataforma}</td>
+                  <td>{nomeVisivel(l.nome)}</td>
                   <td className="num">{fmtDecimal(l.horas)}</td>
                   <td className="num">{fmtPct(l.participacao)}</td>
                 </tr>
@@ -267,6 +304,71 @@ export function Plataformas({ linhas }: { linhas: PlataformaAno[] }) {
         </div>
       </details>
     </div>
+  )
+}
+
+export function Plataformas({ linhas }: { linhas: PlataformaAno[] }) {
+  const ordem = useMemo(() => ordemPlataformas(linhas), [linhas])
+  const fatias = useMemo(
+    () => linhas.map((l) => ({ ano: l.ano, nome: l.plataforma, horas: l.horas, participacao: l.participacao })),
+    [linhas],
+  )
+  return <BarrasPorAno fatias={fatias} ordem={ordem} rotulo="plataforma" outros="Outras" />
+}
+
+export function Generos({
+  porAno,
+  geral,
+  coberturaAnos,
+  fonte,
+}: {
+  porAno: GeneroAno[]
+  geral: GeneroGeral[]
+  coberturaAnos: CoberturaGenero[]
+  fonte: string | null
+}) {
+  const { ordem, fatias } = useMemo(() => {
+    const g = generosComOutros(porAno)
+    return { ordem: g.ordem, fatias: fatiasComCobertura(g.fatias, coberturaAnos) }
+  }, [porAno, coberturaAnos])
+  if (porAno.length === 0) {
+    return (
+      <p className="nota">
+        Este arquivo não tem gêneros: o histórico do Spotify não traz essa informação. Para
+        incluir, rode <code>retrospectiva generos --entrada my_spotify_data.zip</code> (consulta o
+        MusicBrainz só com o nome de cada artista) e gere o arquivo de novo.
+      </p>
+    )
+  }
+  const total = coberturaAnos.length > 0 ? coberturaTotal(coberturaAnos) : 1
+  return (
+    <>
+      <div className="grade-2">
+        <BarrasPorAno
+          fatias={fatias}
+          ordem={ordem}
+          rotulo="gênero"
+          outros="outros gêneros"
+          vazio={SEM_GENERO}
+        />
+        <Ranking
+          titulo="Gêneros da vida inteira"
+          extra="horas"
+          itens={geral.slice(0, 8).map((g) => ({
+            chave: g.genero,
+            nome: g.genero,
+            detalhe: `${plural(g.artistas, 'artista', 'artistas')} · puxado por ${g.artista_principal}`,
+            valor: g.horas,
+            rotulo: fmtHoras(g.horas),
+          }))}
+        />
+      </div>
+      <p className="nota">
+        {fonte === 'sintetico'
+          ? 'Gêneros inventados pelo gerador, como o resto da demonstração.'
+          : `Gêneros do MusicBrainz, votados pela comunidade; cada artista conta só no seu gênero principal. Gênero conhecido em ${fmtPct(total)} das horas de música.`}
+      </p>
+    </>
   )
 }
 

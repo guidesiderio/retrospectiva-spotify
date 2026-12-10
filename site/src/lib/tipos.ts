@@ -5,6 +5,8 @@ export interface Meta {
   gerado_em: string
   fuso: string
   demonstracao: boolean
+  /** De onde vieram os gêneros (null quando o arquivo foi gerado sem cache de gêneros). */
+  generos: { fonte: string; artistas: number } | null
 }
 
 export interface ResumoGeral {
@@ -174,6 +176,34 @@ export interface Descoberta {
   escutas_no_ano: number
 }
 
+export interface GeneroAno {
+  ano: number
+  genero: string
+  horas: number
+  /** Parte das horas do ano com gênero conhecido. */
+  participacao: number
+  /** Parte das horas de música do ano cujo artista tem gênero conhecido. */
+  cobertura: number
+}
+
+export interface GeneroGeral {
+  posicao: number
+  genero: string
+  horas: number
+  participacao: number
+  artistas: number
+  artista_principal: string
+  primeiro_ano: number
+  ultimo_ano: number
+}
+
+export interface CoberturaGenero {
+  ano: number
+  horas_musica: number
+  horas_com_genero: number
+  cobertura: number
+}
+
 export interface Analises {
   resumo_geral: ResumoGeral[]
   resumo_por_ano: ResumoAno[]
@@ -193,6 +223,9 @@ export interface Analises {
   podcasts: Podcast[]
   estacoes: ArtistaEstacao[]
   descobertas: Descoberta[]
+  generos_por_ano: GeneroAno[]
+  generos_geral: GeneroGeral[]
+  cobertura_generos: CoberturaGenero[]
 }
 
 export interface Retrospectiva {

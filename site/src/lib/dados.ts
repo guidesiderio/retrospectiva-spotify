@@ -2,7 +2,9 @@
 import type {
   Analises,
   CelulaCalor,
+  CoberturaGenero,
   Fase,
+  GeneroAno,
   HorasMes,
   PlataformaAno,
   PuloArtista,
@@ -54,6 +56,9 @@ export function validarRetrospectiva(bruto: unknown): Retrospectiva {
     'podcasts',
     'estacoes',
     'descobertas',
+    'generos_por_ano',
+    'generos_geral',
+    'cobertura_generos',
   ]
   const completas = Object.fromEntries(
     chaves.map((k) => [k, Array.isArray(analises[k]) ? analises[k] : []]),
@@ -64,8 +69,18 @@ export function validarRetrospectiva(bruto: unknown): Retrospectiva {
     gerado_em: typeof m.gerado_em === 'string' ? m.gerado_em : '',
     fuso: typeof m.fuso === 'string' ? m.fuso : 'America/Fortaleza',
     demonstracao: m.demonstracao === true,
+    generos: lerMetaGeneros(m.generos),
   }
   return { meta, analises: completas }
+}
+
+function lerMetaGeneros(bruto: unknown): Retrospectiva['meta']['generos'] {
+  if (typeof bruto !== 'object' || bruto === null) return null
+  const g = bruto as Record<string, unknown>
+  return {
+    fonte: typeof g.fonte === 'string' ? g.fonte : '?',
+    artistas: typeof g.artistas === 'number' ? g.artistas : 0,
+  }
 }
 
 // ---------- formatação ----------
@@ -210,13 +225,90 @@ export function limitesFases(fases: Fase[]): { anoBase: number; totalSemestres: 
   return { anoBase, totalSemestres: ultimo + 1 }
 }
 
-/** Plataformas na ordem de horas totais (a cor segue a plataforma, não a posição no ano). */
-export function ordemPlataformas(linhas: PlataformaAno[]): string[] {
+/** Nomes na ordem de horas totais (a cor segue o nome, não a posição no ano). */
+export function ordemPorHoras<T extends { horas: number }>(linhas: T[], nome: (l: T) => string): string[] {
   const total = new Map<string, number>()
-  for (const l of linhas) total.set(l.plataforma, (total.get(l.plataforma) ?? 0) + l.horas)
+  for (const l of linhas) total.set(nome(l), (total.get(nome(l)) ?? 0) + l.horas)
   return [...total.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([p]) => p)
+}
+
+export const ordemPlataformas = (linhas: PlataformaAno[]) => ordemPorHoras(linhas, (l) => l.plataforma)
+
+export const OUTROS = 'outros'
+
+export interface FatiaAno {
+  ano: number
+  nome: string
+  horas: number
+  participacao: number
+}
+
+/**
+ * Gêneros de cada ano com os `max` mais ouvidos no total separados e o resto somado em "outros"
+ * (gêneros reais do MusicBrainz passam fácil de 30; mais de 6 cores não se distinguem).
+ */
+export function generosComOutros(linhas: GeneroAno[], max = 6): { ordem: string[]; fatias: FatiaAno[] } {
+  const principais = ordemPorHoras(linhas, (l) => l.genero).slice(0, max)
+  const fatias: FatiaAno[] = []
+  const anos = [...new Set(linhas.map((l) => l.ano))].sort((a, b) => a - b)
+  let temOutros = false
+  for (const ano of anos) {
+    const resto = { ano, nome: OUTROS, horas: 0, participacao: 0 }
+    for (const l of linhas.filter((x) => x.ano === ano)) {
+      if (principais.includes(l.genero)) {
+        fatias.push({ ano, nome: l.genero, horas: l.horas, participacao: l.participacao })
+      } else {
+        resto.horas += l.horas
+        resto.participacao += l.participacao
+      }
+    }
+    if (resto.horas > 0) {
+      temOutros = true
+      resto.horas = Math.round(resto.horas * 10) / 10
+      resto.participacao = Math.round(resto.participacao * 1000) / 1000
+      fatias.push(resto)
+    }
+  }
+  return { ordem: temOutros ? [...principais, OUTROS] : principais, fatias }
+}
+
+export const SEM_GENERO = 'sem gênero conhecido'
+
+/**
+ * Reescala as fatias de cada ano para a parte das horas de música (e não só das horas com gênero)
+ * e acrescenta a fatia "sem gênero conhecido", para a cobertura baixa ficar visível na barra.
+ */
+export function fatiasComCobertura(fatias: FatiaAno[], cobertura: CoberturaGenero[]): FatiaAno[] {
+  const porAno = new Map(cobertura.map((c) => [c.ano, c]))
+  const saida: FatiaAno[] = []
+  const anos = [...new Set([...cobertura.map((c) => c.ano), ...fatias.map((f) => f.ano)])].sort(
+    (a, b) => a - b,
+  )
+  for (const ano of anos) {
+    const c = porAno.get(ano)
+    const fator = c ? c.cobertura : 1
+    for (const f of fatias.filter((x) => x.ano === ano)) {
+      saida.push({ ...f, participacao: Math.round(f.participacao * fator * 1000) / 1000 })
+    }
+    if (c && c.cobertura < 0.995) {
+      saida.push({
+        ano,
+        nome: SEM_GENERO,
+        horas: Math.round((c.horas_musica - c.horas_com_genero) * 10) / 10,
+        participacao: Math.round((1 - c.cobertura) * 1000) / 1000,
+      })
+    }
+  }
+  return saida
+}
+
+/** Parte das horas de música com gênero conhecido, somando todos os anos (inclusive os sem gênero). */
+export function coberturaTotal(linhas: CoberturaGenero[]): number {
+  const total = linhas.reduce((s, l) => s + l.horas_musica, 0)
+  const conhecidas = linhas.reduce((s, l) => s + l.horas_com_genero, 0)
+  return total > 0 ? Math.min(1, conhecidas / total) : 0
 }
 
 /** Artistas que mais e menos pulam, só entre quem tem reproduções suficientes. */

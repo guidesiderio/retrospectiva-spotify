@@ -8,6 +8,7 @@ import { Faixa, Ranking } from './components/Faixa'
 import { Fases } from './components/Fases'
 import {
   Estacoes,
+  Generos,
   Maratonas,
   Plataformas,
   Podcasts,
@@ -191,12 +192,26 @@ function Encarte({
           </div>
         </Faixa>
 
+        <Faixa
+          numero={6}
+          id="generos"
+          titulo="Os gêneros"
+          sub="Parte das horas de música de cada ano por gênero do artista."
+        >
+          <Generos
+            porAno={a.generos_por_ano}
+            geral={a.generos_geral}
+            coberturaAnos={a.cobertura_generos}
+            fonte={ret.meta.generos?.fonte ?? null}
+          />
+        </Faixa>
+
         <div className="lado miolo">
           <h2 className="lado-titulo">Lado B</h2>
         </div>
 
         <Faixa
-          numero={6}
+          numero={7}
           id="voltaram"
           titulo="Músicas que voltaram"
           sub="Ficaram mais de um ano sem tocar e, um dia, voltaram."
@@ -205,7 +220,7 @@ function Encarte({
         </Faixa>
 
         <Faixa
-          numero={7}
+          numero={8}
           id="primeiro-encontro"
           titulo="Primeiro encontro"
           sub="O dia, a hora e a música em que cada favorito apareceu pela primeira vez."
@@ -214,7 +229,7 @@ function Encarte({
         </Faixa>
 
         <Faixa
-          numero={8}
+          numero={9}
           id="estacoes"
           titulo="Quatro estações"
           sub="Somando todos os anos. Em Teresina o “verão” de verdade é o B-R-O-Bró, mas o calendário manda."
@@ -223,7 +238,7 @@ function Encarte({
         </Faixa>
 
         <Faixa
-          numero={9}
+          numero={10}
           id="pulos"
           titulo="Pula ou fica"
           sub="Entre os artistas com pelo menos 100 reproduções: quem mais leva skip e quem toca até o fim."
@@ -231,16 +246,16 @@ function Encarte({
           <Pulos linhas={a.taxa_pulo_artista} />
         </Faixa>
 
-        <Faixa numero={10} id="maratonas" titulo="Maratonas" sub="Uma sessão acaba depois de 30 minutos sem nada tocando.">
+        <Faixa numero={11} id="maratonas" titulo="Maratonas" sub="Uma sessão acaba depois de 30 minutos sem nada tocando.">
           <Maratonas sessoes={a.maiores_sessoes} porAno={a.sessoes_por_ano} />
         </Faixa>
 
-        <Faixa numero={11} id="onde" titulo="Onde você ouve" sub="Parte das horas de cada ano por tipo de aparelho.">
+        <Faixa numero={12} id="onde" titulo="Onde você ouve" sub="Parte das horas de cada ano por tipo de aparelho.">
           <Plataformas linhas={a.plataformas} />
         </Faixa>
 
         <Faixa
-          numero={12}
+          numero={13}
           id="podcasts"
           titulo="Podcasts"
           sub={g.horas_podcast > 0 ? `${fmtHoras(g.horas_podcast)} de conversa, no total.` : undefined}
@@ -248,7 +263,7 @@ function Encarte({
           <Podcasts podcasts={a.podcasts} />
         </Faixa>
 
-        <Faixa numero={13} id="cartoes" titulo="Cartões para compartilhar">
+        <Faixa numero={14} id="cartoes" titulo="Cartões para compartilhar">
           <Cartoes ret={ret} anos={anos} anoInicial={ano} />
         </Faixa>
 
