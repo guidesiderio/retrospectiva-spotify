@@ -4,6 +4,18 @@
 
 A partir do "Histórico de streaming estendido" que o Spotify entrega por pedido de privacidade, montar no DuckDB uma retrospectiva da vida inteira: artistas por ano, horários e dias em que mais ouve, músicas que voltam depois de anos, estações do ano, pulos, descobertas. É leve e divertido e treina análise de dados com arquivo real.
 
+## Definição de pronto
+
+Definida com o Guilherme em 2026-12-11. O projeto termina quando todos os itens abaixo estiverem marcados; depois disso só entra manutenção (algo que quebrou), não melhorias novas. Itens fora do escopo não são sugeridos.
+
+**Base comum:** repositório público e sem segredos; README completo com o link do projeto no ar; projeto no ar e funcionando; CI verde.
+
+- [x] Tudo pronto com dados de demonstração; o site público continua com eles.
+- [ ] Rodar com o histórico real, só no PC do Guilherme (pedido feito em 2026-12-10). *(Guilherme)*
+- [ ] Ajustar a ingestão se o formato do arquivo real for diferente do documentado.
+
+**Fora do escopo:** publicar a retrospectiva real, linha do tempo de "eras" por gênero, comparação de dois períodos.
+
 ## Situação dos dados
 
 O arquivo real ainda não existe: o Guilherme precisa pedi-lo (pode levar até 30 dias). Por isso o projeto inteiro deve funcionar primeiro com dados sintéticos fiéis ao formato oficial, e trocar para os reais com um único comando quando o arquivo chegar.
