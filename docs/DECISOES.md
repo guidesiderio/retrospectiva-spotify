@@ -130,3 +130,20 @@ Formato: data, decisão, motivo, alternativas consideradas.
 - **Motivo:** os testes do Vitest cobrem a lógica de `lib/`, mas não a montagem da página (abrir
   JSON, trocar tema, copiar a playlist, faixa do Wrapped). Testar o build de produção pega erros que
   o servidor de desenvolvimento esconde. Um navegador só mantém o CI rápido.
+
+## 2026-12-21 — Retrospectiva real publicada pela Vercel, fora do git
+
+- **Decisão:** o site em produção mostra a retrospectiva real do Guilherme (pedido dele, PRO-70).
+  O JSON real vai para a Vercel pelo comando `retrospectiva publicar`, que monta
+  `privado/publicar/.vercel/output/` (Build Output API v3) e roda
+  `vercel deploy --prebuilt --prod`. O repositório público continua só com a demonstração, e o
+  `vercel.json` da raiz desliga o deploy automático pelo GitHub. Todas as análises aparecem,
+  inclusive mapa de calor, sessões, podcasts e plataformas (escolha dele).
+- **Motivo:** o repositório ficou público no mesmo dia; commitar o JSON deixaria o histórico de
+  escuta no git para sempre. Com `--prebuilt` a Vercel não precisa construir nada nem ver o
+  repositório, e o projeto da Vercel (Root Directory ".") já falhava em todo deploy pelo GitHub.
+- **Alternativas:** commitar o JSON real no lugar da demonstração (mais simples, mas público no
+  git para sempre); buscar o JSON de outro lugar em tempo de execução (Vercel Blob, variável de
+  ambiente), que exigiria mais infraestrutura para o mesmo resultado.
+- **Consequência:** um `vercel deploy` comum a partir de `site/` volta o site à demonstração.
+  Para atualizar os dados reais, rode `publicar` de novo.

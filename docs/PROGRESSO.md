@@ -2,6 +2,25 @@
 
 Entradas mais recentes no topo.
 
+## 2026-12-21 — site em produção com a retrospectiva real (PRO-70)
+
+Pedido do Guilherme: o site publicado abre com a retrospectiva dele, para mandar o link a outras
+pessoas, mantendo a opção de cada um abrir a própria. Escopo reaberto com o ok dele (o item
+saiu de "fora do escopo").
+
+- Novo comando `retrospectiva publicar` (JSON real numa pasta temporária, depois
+  `privado/publicar/.vercel/output/` e `vercel deploy --prebuilt --prod`). O JSON real não passa
+  pelo git. `vercel.json` desliga o deploy automático pelo GitHub, que falhava desde 2026-12-10
+  (o site em produção era de um deploy da CLI).
+- `meta.titular` (`--titular`): "retrospectiva de Guilherme" na capa e no título da aba, e um
+  convite em "Toque o seu disco" com o link para o README. Quando o visitante abre o próprio
+  JSON, o convite some.
+- Revisão independente: 2 problemas corrigidos (o JSON real era gravado antes de validar o
+  destino, podendo ficar fora do `.gitignore`; o `--dist` não era protegido) e 3 ajustes.
+- 116 testes em Python, 43 no site e 8 de ponta a ponta passando. Produção conferida no
+  navegador: capa com o titular, dados reais, sem erros no console; o marcador da pasta não é
+  publicado.
+
 ## 2026-12-21 — projeto concluído
 
 Com o ok do Guilherme, projeto marcado como `Completed` no Linear e `STATUS` como `CONCLUIDO`. Daqui em diante só entra manutenção (algo que quebrou).

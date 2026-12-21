@@ -10,13 +10,15 @@ Definida com o Guilherme em 2026-12-11. O projeto termina quando todos os itens 
 
 **Base comum:** repositório público e sem segredos (público desde 2026-12-21); README completo com o link do projeto no ar; projeto no ar e funcionando; CI verde.
 
-- [x] Tudo pronto com dados de demonstração; o site público continua com eles.
+- [x] Tudo pronto com dados de demonstração; o repositório continua com eles.
 - [x] Rodar com o histórico real, só no PC do Guilherme (pedido feito em 2026-12-10; arquivo chegou em
   2026-12-19 e rodou em 2026-12-21, site privado em `privado/site`).
 - [x] Ajustar a ingestão se o formato do arquivo real for diferente do documentado (2026-12-21:
   só a família de plataforma de `tizen` e `web_player ...`; ver `docs/dados.md`).
+- [x] O site em produção abre com a retrospectiva real do Guilherme, com o JSON real fora do git
+  e a opção de o visitante abrir o próprio (pedido em 2026-12-21, PRO-70; feito no mesmo dia).
 
-**Fora do escopo:** publicar a retrospectiva real, linha do tempo de "eras" por gênero, comparação de dois períodos.
+**Fora do escopo:** linha do tempo de "eras" por gênero, comparação de dois períodos.
 
 ## Situação dos dados
 
