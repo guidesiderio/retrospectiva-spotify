@@ -11,8 +11,10 @@ Definida com o Guilherme em 2026-12-11. O projeto termina quando todos os itens 
 **Base comum:** repositório público e sem segredos; README completo com o link do projeto no ar; projeto no ar e funcionando; CI verde.
 
 - [x] Tudo pronto com dados de demonstração; o site público continua com eles.
-- [ ] Rodar com o histórico real, só no PC do Guilherme (pedido feito em 2026-12-10). *(Guilherme)*
-- [ ] Ajustar a ingestão se o formato do arquivo real for diferente do documentado.
+- [x] Rodar com o histórico real, só no PC do Guilherme (pedido feito em 2026-12-10; arquivo chegou em
+  2026-12-19 e rodou em 2026-12-21, site privado em `privado/site`).
+- [x] Ajustar a ingestão se o formato do arquivo real for diferente do documentado (2026-12-21:
+  só a família de plataforma de `tizen` e `web_player ...`; ver `docs/dados.md`).
 
 **Fora do escopo:** publicar a retrospectiva real, linha do tempo de "eras" por gênero, comparação de dois períodos.
 
@@ -50,7 +52,7 @@ Python 3.12 + uv, DuckDB, gerador de dados sintéticos realista (gostos que muda
   no site geram links para colar no Spotify; a API exigiria conta de desenvolvedor com Premium).
 - [x] Testes de ponta a ponta do site (Playwright + axe nos dois temas) e job `e2e` no CI
   (2026-12-10).
-- [ ] Rodar com o histórico real e ajustar a ingestão ao PDF do Spotify (depende do Guilherme).
+- [x] Rodar com o histórico real e ajustar a ingestão ao PDF do Spotify (2026-12-21).
 - [ ] Linha do tempo de "eras" musicais por gênero (precisa do cache de gêneros do histórico real
   para fazer sentido).
 - [ ] Comparar dois períodos à escolha no site (ex.: graduação × ensino médio).

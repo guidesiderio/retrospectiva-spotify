@@ -101,8 +101,12 @@ SELECT
         WHEN platform ILIKE '%cast%' OR platform ILIKE '%speaker%'
             OR platform ILIKE '%sonos%' OR platform ILIKE '%alexa%'
             OR platform ILIKE '%echo%' THEN 'Caixa de som/Cast'
+        -- tizen (Samsung), webos (LG) e roku são sistemas de TV que aparecem sem "tv" no nome.
         WHEN platform ILIKE '%tv%' OR platform ILIKE '%playstation%'
-            OR platform ILIKE '%xbox%' THEN 'TV/Console'
+            OR platform ILIKE '%xbox%' OR platform ILIKE '%tizen%'
+            OR platform ILIKE '%webos%' OR platform ILIKE '%roku%' THEN 'TV/Console'
+        -- "web_player windows 10;chrome ..." é o player web, não o app do sistema.
+        WHEN platform ILIKE 'web_player%' THEN 'Web'
         WHEN platform ILIKE '%car%' OR platform ILIKE '%auto%' THEN 'Carro'
         WHEN platform ILIKE '%android%' THEN 'Android'
         WHEN platform ILIKE '%ios%' OR platform ILIKE '%iphone%'

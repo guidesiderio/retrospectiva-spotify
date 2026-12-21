@@ -60,3 +60,27 @@ documento se algo mudou.
 - Campos de identificação (`username`, `ip_addr*`, `user_agent_decrypted`) são descartados.
 - Registros idênticos (mesmo `ts`, URI e `ms_played`) aparecem uma vez só.
 - Saída: `data/processado/reproducoes.parquet`.
+
+## Conferido com o arquivo real (2026-12-21)
+
+O histórico real chegou em 2026-12-19 e rodou sem erro na ingestão. Diferenças em relação ao que
+estava documentado acima:
+
+- **Nomes dos arquivos:** só o ano, com sufixo quando o ano é dividido em mais de um arquivo:
+  `Streaming_History_Audio_2022.json`, `Streaming_History_Audio_2022_1.json`,
+  `Streaming_History_Video_2026.json`. O PDF agora se chama
+  `ReadMeFirst_ExtendedStreamingHistory.pdf`. O padrão da ingestão já aceitava esses nomes.
+- **Campos:** todos os registros têm os 23 campos da tabela, incluindo os de audiolivro (nulos).
+  Não vieram `username`, `ip_addr_decrypted` nem `user_agent_decrypted`; veio `ip_addr`
+  (descartado). O PDF ainda mostra o exemplo antigo, com `username` e os campos `_decrypted`.
+- **`ts`:** sempre `AAAA-MM-DDTHH:MM:SSZ` (o PDF mostra `AAAA-MM-DD HH:MM:SS`, mas não é o que
+  vem nos JSON).
+- **`offline`:** pode vir nulo (poucos registros), como o PDF indica (`null/true/false`).
+  `offline_timestamp` aparece em segundos e em milissegundos no mesmo arquivo.
+- **`platform`:** mistura o formato antigo (`Android OS 12 API 31 (...)`, `Windows 10 (...)`) e o
+  novo (`ios`, `android`, `windows`, `linux`), além de `tizen` (TV Samsung),
+  `Partner android_tv ...` e `web_player <sistema>;<navegador>;<tipo>`. A ingestão passou a
+  classificar `tizen`, `webos` e `roku` como TV/Console e qualquer `web_player ...` como Web
+  (antes caía na família do sistema operacional).
+- **Duplicados:** houve registros idênticos (mesmo `ts`, URI e `ms_played`), removidos pela
+  deduplicação já existente.

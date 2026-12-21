@@ -107,6 +107,50 @@ def test_tipos_plataformas_e_pulos(tmp_path):
     ]
 
 
+def test_plataformas_do_arquivo_real(tmp_path):
+    # Valores vistos no histórico real (2026-12): TV Samsung e player web com o sistema no nome.
+    dados = [
+        _reg("2024-01-01T10:00:00Z", platform="tizen"),
+        _reg("2024-01-01T11:00:00Z", platform="web_player windows 10;firefox 105.0;desktop"),
+        _reg(
+            "2024-01-01T12:00:00Z",
+            platform="web_player android 11;samsung_internet_for_android 16.0;mobile",
+        ),
+        _reg("2024-01-01T13:00:00Z", platform="Windows 10 (10.0.19044; x64; AppX)"),
+        _reg("2024-01-01T14:00:00Z", platform="webos"),
+        _reg("2024-01-01T15:00:00Z", platform="roku"),
+    ]
+    (tmp_path / "Streaming_History_Audio_2024_1.json").write_text(
+        json.dumps(dados), encoding="utf-8"
+    )
+    con = carregar(tmp_path)
+    familias = [
+        f
+        for (f,) in con.sql(
+            "SELECT plataforma_familia FROM reproducoes ORDER BY fim_utc"
+        ).fetchall()
+    ]
+    assert familias == ["TV/Console", "Web", "Web", "Windows", "TV/Console", "TV/Console"]
+
+
+def test_nomes_de_arquivo_do_export_real(tmp_path):
+    pasta = tmp_path / "Spotify Extended Streaming History"
+    pasta.mkdir()
+    for nome in [
+        "Streaming_History_Audio_2017.json",
+        "Streaming_History_Audio_2022_1.json",
+        "Streaming_History_Video_2026.json",
+    ]:
+        (pasta / nome).write_text("[]", encoding="utf-8")
+    (pasta / "ReadMeFirst_ExtendedStreamingHistory.pdf").write_bytes(b"%PDF")
+    nomes = sorted(p.name for p in listar_arquivos(tmp_path))
+    assert nomes == [
+        "Streaming_History_Audio_2017.json",
+        "Streaming_History_Audio_2022_1.json",
+        "Streaming_History_Video_2026.json",
+    ]
+
+
 def test_campos_ausentes_viram_nulos_e_dedup(tmp_path):
     antigo = _reg("2016-05-05T12:00:00Z")
     del antigo["skipped"]

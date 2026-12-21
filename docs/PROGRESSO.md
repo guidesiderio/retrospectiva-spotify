@@ -2,6 +2,24 @@
 
 Entradas mais recentes no topo.
 
+## 2026-12-21 — histórico real (PRO-14 e PRO-15)
+
+O e-mail do Spotify chegou em 2026-12-19. A pedido do Guilherme, o agente abriu o link do e-mail no
+Chrome dele (já logado no Spotify), o `my_spotify_data.zip` (6,9 MB) foi baixado e copiado para
+`data/` (fora do git).
+
+- **PRO-14:** `retrospectiva gerar` e `privado --sem-servir` rodaram de primeira com o arquivo
+  real: 62.886 escutas, 3.221 h, 4.588 artistas, de 2017-11 a 2026-12. Site privado montado em
+  `privado/site` e conferido no navegador local (sem erros no console). Nada foi publicado.
+  A pasta `privado/site` antiga (build de 2026-12-09 com dados sintéticos, sem o marcador) foi
+  apagada para o `privado` poder montar a nova.
+- **PRO-15:** o formato bate com `docs/dados.md`; diferenças anotadas lá (nomes de arquivo só com
+  o ano, PDF renomeado, `offline` às vezes nulo, sem `username`). Único ajuste no código: `tizen`,
+  `webos` e `roku` viram TV/Console e `web_player ...` vira Web. Dois testes novos; 112 testes
+  passando. A demonstração pública não muda.
+- Gêneros (MusicBrainz) e Wrapped digitado não foram rodados: são opcionais e dependem do
+  Guilherme (o primeiro envia nomes de artistas a um serviço externo).
+
 ## 2026-12-10 20:40 — fechamento da fábrica
 
 A fábrica de projetos foi encerrada a pedido do Guilherme. O supervisor tinha parado às 17:50 com sessões cortadas pelo limite de uso; o trabalho que ficou sem commit foi conferido (testes e lint passando) e commitado na sessão de fechamento. Não há mais sessões automáticas.
