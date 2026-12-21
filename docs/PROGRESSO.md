@@ -2,6 +2,17 @@
 
 Entradas mais recentes no topo.
 
+## 2026-12-21 — repositório público (PRO-16)
+
+Varredura antes de abrir o repositório: todas as versões de todos os arquivos do histórico (218
+blobs) e as mensagens de commit. Nenhuma chave (OpenAI, GitHub, AWS, Vercel, JWT, URL de
+Postgres, chave privada, atribuições `api_key=`/`token=`/`senha=`), nenhum e-mail pessoal, só os
+IPs `127.0.0.1` e `203.0.113.9` (faixa de documentação, num teste). Nenhum zip, Parquet,
+`data/` ou `privado/` entrou no git. Os 300 artistas e as 300 faixas mais ouvidos do histórico
+real, os IDs de dispositivo e os URIs de faixa reais não aparecem em nenhum arquivo. Depois disso,
+`gh repo edit --visibility public`, conferido com acesso anônimo à API do GitHub. README sem o
+aviso de repositório privado.
+
 ## 2026-12-21 — histórico real (PRO-14 e PRO-15)
 
 O e-mail do Spotify chegou em 2026-12-19. A pedido do Guilherme, o agente abriu o link do e-mail no

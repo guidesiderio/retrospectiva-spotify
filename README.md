@@ -61,7 +61,7 @@ flowchart LR
 ## Como rodar do zero
 
 Pré-requisitos: [uv](https://docs.astral.sh/uv/) e Node.js 22.12 ou mais novo (o Vite 8 e o Vitest
-exigem). O repositório é privado: o `git clone` abaixo só funciona com acesso a ele.
+exigem).
 
 ```bash
 git clone https://github.com/guidesiderio/retrospectiva-spotify.git

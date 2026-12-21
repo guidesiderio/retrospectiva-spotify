@@ -79,7 +79,7 @@ Para os detalhes do `agy` (flags, modelos, permissões no Windows 10, armadilhas
 ## Segredos e contas
 
 - Segredos ficam em `.env` (fora do git). Nunca imprima o valor de uma chave em logs, commits, comentários do Linear ou respostas.
-- GitHub: `guidesiderio/retrospectiva-spotify`, privado até a tarefa de torná-lo público. Para segredos de Actions use `gh secret set NOME --body "$valor"` lendo do `.env`.
+- GitHub: `guidesiderio/retrospectiva-spotify`, público desde 2026-12-21. Para segredos de Actions use `gh secret set NOME --body "$valor"` lendo do `.env`.
 - Vercel: CLI logada; publicar em produção é permitido. Variáveis de ambiente pela `vercel env add`. Registre a URL publicada no README.
 - Neon (Postgres): quando houver `DATABASE_URL` no `.env`, use o schema com o nome do projeto (com `_` no lugar de `-`). Nunca apague nem altere tabelas fora dele (a tabela `public.clima_atual` pertence ao `pipeline_weather`).
 - OpenAI: quando houver `OPENAI_API_KEY`, use modelos baratos (`gpt-5-mini` ou `gpt-5-nano`), limite tokens de saída e evite laços que chamem a API sem teto. Em código publicado, a chave fica só no servidor.

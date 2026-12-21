@@ -53,9 +53,3 @@ Hoje só a demonstração é publicada. Se quiser um link com os seus dados de v
 (projeto separado na Vercel, com ou sem senha) e registre aqui; nenhuma sessão vai publicar dado
 pessoal sem essa decisão.
 
-## 4. Tornar o repositório público (PRO-16)
-
-Último passo do projeto. Peça numa sessão para o agente revisar o código e o histórico do git em
-busca de segredos e de dados reais do Spotify; depois rode
-`gh repo edit guidesiderio/retrospectiva-spotify --visibility public --accept-visibility-change-consequences`
-(ou peça ao agente, dizendo que autoriza).

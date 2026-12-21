@@ -8,7 +8,7 @@ A partir do "Histórico de streaming estendido" que o Spotify entrega por pedido
 
 Definida com o Guilherme em 2026-12-11. O projeto termina quando todos os itens abaixo estiverem marcados; depois disso só entra manutenção (algo que quebrou), não melhorias novas. Itens fora do escopo não são sugeridos.
 
-**Base comum:** repositório público e sem segredos; README completo com o link do projeto no ar; projeto no ar e funcionando; CI verde.
+**Base comum:** repositório público e sem segredos (público desde 2026-12-21); README completo com o link do projeto no ar; projeto no ar e funcionando; CI verde.
 
 - [x] Tudo pronto com dados de demonstração; o site público continua com eles.
 - [x] Rodar com o histórico real, só no PC do Guilherme (pedido feito em 2026-12-10; arquivo chegou em
