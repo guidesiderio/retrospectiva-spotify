@@ -2,6 +2,10 @@
 
 Entradas mais recentes no topo.
 
+## 2026-12-21 — projeto concluído
+
+Com o ok do Guilherme, projeto marcado como `Completed` no Linear e `STATUS` como `CONCLUIDO`. Daqui em diante só entra manutenção (algo que quebrou).
+
 ## 2026-12-21 — repositório público (PRO-16)
 
 Varredura antes de abrir o repositório: todas as versões de todos os arquivos do histórico (218
