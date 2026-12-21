@@ -53,3 +53,18 @@ Hoje só a demonstração é publicada. Se quiser um link com os seus dados de v
 (projeto separado na Vercel, com ou sem senha) e registre aqui; nenhuma sessão vai publicar dado
 pessoal sem essa decisão.
 
+
+## 4. Terminar os gêneros e republicar (quando o MusicBrainz estiver estável)
+
+Em 2026-12-21 o MusicBrainz estava instável (erros 500 e 503) e a busca foi interrompida com 10
+dos 200 artistas no cache (`data/generos.json`, que é mantido). Para retomar de onde parou e
+publicar com os gêneros, peça numa sessão "roda os gêneros e publica" ou rode:
+
+```bash
+uv run retrospectiva generos --entrada data/my_spotify_data.zip
+uv run retrospectiva publicar --entrada data/my_spotify_data.zip --titular Guilherme
+```
+
+Se o primeiro comando parar com "Erro: HTTP Error 503", é o MusicBrainz sobrecarregado: espere e
+rode de novo. Para ver se ele está estável, abra https://musicbrainz.org (página lenta ou com erro
+é sinal para esperar).
