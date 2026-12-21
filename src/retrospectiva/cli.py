@@ -8,6 +8,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import zipfile
 from datetime import datetime
@@ -31,9 +32,14 @@ from retrospectiva.ingestao import carregar, exportar_parquet
 from retrospectiva.privado import (
     DESTINO_PADRAO,
     DIST_PADRAO,
+    PROJETO_VERCEL,
+    PUBLICAR_PADRAO,
     construir_site,
+    enviar_vercel,
+    montar_publicacao,
     montar_site_privado,
     servir,
+    validar_destino,
 )
 from retrospectiva.sintetico import generos_sinteticos, gerar_zip
 from retrospectiva.wrapped import (
@@ -104,8 +110,11 @@ def gerar(
     generos: Path | None = None,
     wrapped: Path | None = None,
     wrapped_fim: str = WRAPPED_FIM_PADRAO,
+    titular: str | None = None,
 ) -> dict:
     """Ingestão + análises + exportação do JSON que o site lê."""
+    # O site mostra no máximo 60 caracteres; o JSON já sai com o mesmo limite.
+    titular = (titular or "").strip()[:60] or None
     inicio = time.perf_counter()
     validar_fim(wrapped_fim)
     oficial = ler_wrapped(wrapped) if wrapped is not None else None
@@ -121,6 +130,8 @@ def gerar(
             "gerado_em": datetime.now().astimezone().isoformat(timespec="seconds"),
             "fuso": fuso,
             "demonstracao": eh_sintetico(entrada),
+            # Nome mostrado no site ("retrospectiva de ..."); null quando não informado.
+            "titular": titular,
             "generos": (
                 {"fonte": cache.get("fonte", "?"), "artistas": len(mapa or {})} if cache else None
             ),
@@ -298,6 +309,7 @@ def _parser() -> argparse.ArgumentParser:
     g.add_argument("--fuso", default=FUSO_PADRAO, help=f"fuso horário (padrão: {FUSO_PADRAO})")
     _opcoes_generos(g)
     _opcoes_wrapped(g)
+    _opcao_titular(g)
 
     s = sub.add_parser("sintetico", help="gera um histórico sintético no formato do Spotify")
     s.add_argument("--saida", type=Path, default=ZIP_EXEMPLO, help=f"padrão: {ZIP_EXEMPLO}")
@@ -342,7 +354,35 @@ def _parser() -> argparse.ArgumentParser:
     v.add_argument("--dist", type=Path, default=DIST_PADRAO, help=argparse.SUPPRESS)
     _opcoes_generos(v)
     _opcoes_wrapped(v)
+    _opcao_titular(v)
+
+    u = sub.add_parser(
+        "publicar",
+        help="publica o site na Vercel com o histórico real como padrão (o JSON não vai pro git)",
+    )
+    u.add_argument("--entrada", type=Path, required=True, help="my_spotify_data.zip ou a pasta")
+    u.add_argument(
+        "--destino", type=Path, default=PUBLICAR_PADRAO, help=f"padrão: {PUBLICAR_PADRAO}"
+    )
+    u.add_argument("--fuso", default=FUSO_PADRAO, help=f"fuso horário (padrão: {FUSO_PADRAO})")
+    u.add_argument("--sem-build", action="store_true", help="usa o site/dist que já existe")
+    u.add_argument(
+        "--sem-deploy", action="store_true", help="só monta a pasta, sem enviar para a Vercel"
+    )
+    u.add_argument("--dist", type=Path, default=DIST_PADRAO, help=argparse.SUPPRESS)
+    u.add_argument("--projeto", type=Path, default=PROJETO_VERCEL, help=argparse.SUPPRESS)
+    _opcoes_generos(u)
+    _opcoes_wrapped(u)
+    _opcao_titular(u)
     return p
+
+
+def _opcao_titular(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--titular",
+        default=None,
+        help='nome mostrado no site, como em "retrospectiva de Guilherme" (padrão: nenhum)',
+    )
 
 
 def _opcoes_generos(p: argparse.ArgumentParser) -> None:
@@ -375,13 +415,55 @@ def privado(args: argparse.Namespace) -> Path:
     json_real = args.destino.parent / JSON_PRIVADO.name
     cache = resolver_generos(args.generos, args.sem_generos)
     wrapped = resolver_wrapped(args.wrapped, args.sem_wrapped)
-    gerar(args.entrada, json_real, PARQUET_PADRAO, args.fuso, cache, wrapped, args.wrapped_fim)
+    gerar(
+        args.entrada,
+        json_real,
+        PARQUET_PADRAO,
+        args.fuso,
+        cache,
+        wrapped,
+        args.wrapped_fim,
+        args.titular,
+    )
     dist = args.dist if args.sem_build else construir_site()
     destino = montar_site_privado(json_real, dist, args.destino)
     print(f"Site privado montado em {destino}")
     if not args.sem_servir:
         servir(destino, args.porta)
     return destino
+
+
+def publicar(args: argparse.Namespace) -> Path:
+    """Gera o JSON real, monta o site com ele e envia para a produção da Vercel.
+
+    O JSON real nunca passa pelo git: o repositório continua com a demonstração, e a Vercel
+    recebe o site já construído (`vercel deploy --prebuilt`).
+    """
+    # Valida antes de gerar: um destino recusado não pode deixar o JSON real para trás.
+    validar_destino(args.destino, args.dist)
+    cache = resolver_generos(args.generos, args.sem_generos)
+    wrapped = resolver_wrapped(args.wrapped, args.sem_wrapped)
+    dist = args.dist if args.sem_build else construir_site()
+    # O JSON real só existe numa pasta temporária e dentro do destino montado.
+    with tempfile.TemporaryDirectory() as tmp:
+        json_real = Path(tmp) / "retrospectiva.json"
+        documento = gerar(
+            args.entrada,
+            json_real,
+            PARQUET_PADRAO,
+            args.fuso,
+            cache,
+            wrapped,
+            args.wrapped_fim,
+            args.titular,
+        )
+        if documento["meta"]["demonstracao"]:
+            print("Atenção: a entrada é sintética; o site publicado vai mostrar a demonstração.")
+        pasta = montar_publicacao(json_real, dist, args.destino, args.projeto)
+    print(f"Site com os dados reais montado em {pasta}")
+    if not args.sem_deploy:
+        enviar_vercel(pasta)
+    return pasta
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -391,7 +473,16 @@ def main(argv: list[str] | None = None) -> int:
             parquet = None if args.sem_parquet else args.parquet
             cache = resolver_generos(args.generos, args.sem_generos)
             wrapped = resolver_wrapped(args.wrapped, args.sem_wrapped)
-            gerar(args.entrada, args.saida, parquet, args.fuso, cache, wrapped, args.wrapped_fim)
+            gerar(
+                args.entrada,
+                args.saida,
+                parquet,
+                args.fuso,
+                cache,
+                wrapped,
+                args.wrapped_fim,
+                args.titular,
+            )
         elif args.comando == "sintetico":
             destino = gerar_zip(args.saida, seed=args.seed, alvo=args.reproducoes)
             print(f"Histórico sintético gravado em {destino}")
@@ -403,6 +494,8 @@ def main(argv: list[str] | None = None) -> int:
             generos(args)
         elif args.comando == "privado":
             privado(args)
+        elif args.comando == "publicar":
+            publicar(args)
         elif args.comando == "playlist":
             playlist(args.json, args.saida)
     except (

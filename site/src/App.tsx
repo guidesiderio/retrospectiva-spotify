@@ -96,6 +96,12 @@ function Encarte({
   useEffect(() => {
     if (focarCapa) document.getElementById('titulo-capa')?.focus()
   }, [focarCapa])
+  const titular = ret.meta.titular
+  useEffect(() => {
+    document.title = titular
+      ? `Retrospectiva de ${titular} · todos os anos`
+      : 'Retrospectiva · todos os anos'
+  }, [titular])
   const a = ret.analises
   const anos = useMemo(() => anosDisponiveis(a), [a])
   const [anoEscolhido, setAno] = useState(anos.at(-1) ?? 0)
@@ -289,6 +295,17 @@ function Encarte({
             <h2 id="abrir-titulo" className="lado-titulo" style={{ fontSize: '2rem', marginBottom: 20 }}>
               Toque o seu disco
             </h2>
+            {titular && (
+              <p className="abrir-convite">
+                Você está ouvindo a retrospectiva de {titular}. Para ver a sua: peça ao Spotify o
+                “Histórico de streaming estendido” (Conta → Privacidade), gere o{' '}
+                <code>retrospectiva.json</code> com{' '}
+                <a href="https://github.com/guidesiderio/retrospectiva-spotify#como-rodar-do-zero">
+                  este projeto
+                </a>{' '}
+                e abra aqui embaixo.
+              </p>
+            )}
             <AbrirArquivo aoAbrir={aoAbrir} />
           </div>
         </section>

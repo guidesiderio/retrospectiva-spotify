@@ -1228,6 +1228,16 @@ details.ver-tabela[open] summary {
 
 /* ---------- abrir arquivo e rodapé ---------- */
 
+.abrir-convite {
+  margin: 0 0 20px;
+  max-width: 62ch;
+}
+.abrir-convite a {
+  color: inherit;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
 .abrir {
   border: 2px dashed var(--tinta-3);
   padding: clamp(20px, 4vw, 36px);

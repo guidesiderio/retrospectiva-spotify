@@ -4,10 +4,12 @@ Um "Wrapped" da vida inteira, montado a partir do **histórico de streaming este
 Spotify entrega por pedido de privacidade. A ingestão e as análises rodam no DuckDB; o resultado
 vira um JSON que alimenta um site estático com cara de encarte de disco.
 
-**Site de demonstração (dados sintéticos):** https://retrospectiva-spotify.vercel.app
+**Site no ar:** https://retrospectiva-spotify.vercel.app — abre com a retrospectiva real do
+Guilherme, e qualquer pessoa pode abrir a própria lá embaixo, em "Toque o seu disco".
 
-> Tudo o que aparece no site publicado foi inventado por um gerador que imita o formato do
-> Spotify. Os dados reais nunca vão para o git nem para a Vercel: veja o [modo privado](#modo-privado).
+> O repositório só tem dados sintéticos: o JSON real nunca entra no git. Ele vai direto para a
+> Vercel pelo comando [`publicar`](#publicar-com-o-seu-histórico); quem preferir não publicar nada
+> usa o [modo privado](#modo-privado).
 
 ## Pergunta que responde
 
@@ -163,18 +165,27 @@ e serve em `http://127.0.0.1:8000/` (só esta máquina). Por segurança, só apa
 pasta de destino que ele mesmo criou (marcada com `.retrospectiva-privado`) e recusa destinos
 dentro de `site/`. `privado/`, `saida/`, `data/`, zips e
 Parquet estão no `.gitignore`. Opções: `--porta`, `--sem-build` (usa o `site/dist` existente),
-`--sem-servir` (só monta a pasta), `--fuso`.
+`--sem-servir` (só monta a pasta), `--fuso`, `--titular`.
+
+### Publicar com o seu histórico
+
+```bash
+cd site && vercel link --project retrospectiva-spotify --yes && cd ..   # só na primeira vez
+uv run retrospectiva publicar --entrada data/my_spotify_data.zip --titular Guilherme
+```
+
+Gera o JSON real numa pasta temporária, constrói o site e monta `privado/publicar/` no formato
+da Build Output API da Vercel (`.vercel/output/static/`, com o JSON real no lugar da
+demonstração). Depois roda `vercel deploy --prebuilt --prod`: a Vercel recebe o site pronto e
+não constrói nada. O JSON real não passa pelo git. `--titular` põe "retrospectiva de ..." na
+capa e no título da aba; `--sem-deploy` só monta a pasta. O deploy automático pelo GitHub está
+desligado (`vercel.json`), para um push não trocar o site publicado.
 
 ### Publicar a demonstração
 
-```bash
-cd site
-vercel link --project retrospectiva-spotify --yes   # só na primeira vez, num clone novo
-vercel deploy --prod --yes
-```
-
-O JSON publicado leva `meta.demonstracao = true` (o gerador põe um arquivo marcador no zip) e o
-site mostra a faixa "DEMONSTRAÇÃO" em todas as páginas e cartões.
+Para voltar o site à demonstração: `uv run retrospectiva demo` e depois
+`cd site && vercel deploy --prod --yes`. O JSON da demonstração leva `meta.demonstracao = true`
+e o site mostra a faixa "DEMONSTRAÇÃO" em todas as páginas e cartões.
 
 ## Resultados (dados sintéticos)
 

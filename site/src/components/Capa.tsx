@@ -12,6 +12,7 @@ export function Capa({ ret }: { ret: Retrospectiva }) {
       <div className="miolo">
         <div>
           <div className="capa-sobretitulo mono">
+            {ret.meta.titular && <span>retrospectiva de {ret.meta.titular}</span>}
             <span>{intervalo}</span>
             <span>{plural(g.anos, 'ano')}</span>
             <span>{ret.meta.demonstracao ? 'dados de exemplo' : 'histórico estendido'}</span>

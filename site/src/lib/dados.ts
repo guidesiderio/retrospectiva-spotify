@@ -102,6 +102,7 @@ export function validarRetrospectiva(bruto: unknown): Retrospectiva {
     gerado_em: typeof m.gerado_em === 'string' ? m.gerado_em : '',
     fuso: typeof m.fuso === 'string' ? m.fuso : 'America/Fortaleza',
     demonstracao: m.demonstracao === true,
+    titular: typeof m.titular === 'string' && m.titular.trim() ? m.titular.trim().slice(0, 60) : null,
     generos: lerMetaGeneros(m.generos),
     wrapped: lerMetaWrapped(m.wrapped),
     wrapped_fim: ehDiaMes(m.wrapped_fim) ? m.wrapped_fim : FIM_WRAPPED_PADRAO,

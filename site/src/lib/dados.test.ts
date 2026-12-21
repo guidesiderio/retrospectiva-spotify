@@ -99,10 +99,24 @@ describe('validarRetrospectiva', () => {
       gerado_em: '',
       fuso: 'America/Fortaleza',
       demonstracao: false,
+      titular: null,
       generos: null,
       wrapped: null,
       wrapped_fim: '11-15',
     })
+  })
+
+  it('lê o titular, sem espaços nas pontas, e ignora valores vazios ou que não são texto', () => {
+    const a = analisesVazias() as unknown as Record<string, unknown>
+    a.resumo_geral = [
+      { horas: 1, escutas: 2, artistas: 1, anos: 1, primeiro_dia: '2020-01-01', ultimo_dia: '2020-12-31' },
+    ]
+    a.resumo_por_ano = [{ ano: 2020 }]
+    const ler = (titular: unknown) => validarRetrospectiva({ meta: { titular }, analises: a }).meta.titular
+    expect(ler('  Fulana ')).toBe('Fulana')
+    expect(ler('   ')).toBeNull()
+    expect(ler(42)).toBeNull()
+    expect(ler('x'.repeat(100))).toHaveLength(60)
   })
 
   it('recusa arquivo sem escutas ou sem anos', () => {

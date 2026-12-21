@@ -5,6 +5,8 @@ export interface Meta {
   gerado_em: string
   fuso: string
   demonstracao: boolean
+  /** Dono do histórico, mostrado como "retrospectiva de ..." (null quando não informado). */
+  titular: string | null
   /** De onde vieram os gêneros (null quando o arquivo foi gerado sem cache de gêneros). */
   generos: { fonte: string; artistas: number } | null
   /** Wrapped oficial informado em `data/wrapped.toml` (null quando não há nenhum). */
