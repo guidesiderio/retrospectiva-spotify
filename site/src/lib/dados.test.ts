@@ -31,6 +31,7 @@ import {
   serieMensal,
   validarRetrospectiva,
   variacao,
+  textosWrapped,
 } from './dados'
 import type { Analises, CelulaCalor, Retrospectiva } from './tipos'
 
@@ -540,5 +541,26 @@ describe('playlist das músicas que voltaram', () => {
     ])
     expect(textoPlaylist(links)).toBe(`${links[0]}\n${links[1]}\n`)
     expect(textoPlaylist([])).toBe('')
+  })
+})
+
+describe('textosWrapped', () => {
+  it('fala com quem lê quando não há titular', () => {
+    expect(textosWrapped(null)).toEqual({
+      titulo: 'Você × Wrapped',
+      oSeuWrapped: 'O seu Wrapped',
+      doHistorico: 'do seu histórico',
+      oHistorico: 'O seu histórico',
+      anotadoPor: 'anotado por você',
+    })
+  })
+
+  it('fala do dono quando há titular', () => {
+    const t = textosWrapped('Fulana')
+    expect(t.titulo).toBe('Fulana × Wrapped')
+    expect(t.oSeuWrapped).toBe('O Wrapped de Fulana')
+    expect(t.doHistorico).toBe('do histórico de Fulana')
+    expect(t.oHistorico).toBe('O histórico de Fulana')
+    expect(t.anotadoPor).toBe('anotado por Fulana')
   })
 })

@@ -2,6 +2,14 @@
 
 Entradas mais recentes no topo.
 
+## 2026-12-21 — texto da faixa "Você × Wrapped" com titular
+
+Com `meta.titular`, a faixa fala do dono em vez de falar com o leitor: "Guilherme × Wrapped",
+"O Wrapped de Guilherme", "do histórico de Guilherme", e sem as instruções de anotar
+`data/wrapped.toml` (o visitante só lê que o oficial daquele ano não foi anotado). Sem titular
+(demonstração ou JSON do visitante) nada muda. Revisão por subagente: 5 ajustes pequenos
+aplicados. 45 testes no site e 8 de ponta a ponta passando; site republicado com `publicar`.
+
 ## 2026-12-21 — site em produção com a retrospectiva real (PRO-70)
 
 Pedido do Guilherme: o site publicado abre com a retrospectiva dele, para mandar o link a outras

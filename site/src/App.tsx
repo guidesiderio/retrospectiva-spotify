@@ -27,6 +27,7 @@ import {
   fmtHoras,
   fmtInteiro,
   fraseJanela,
+  textosWrapped,
   validarRetrospectiva,
 } from './lib/dados'
 import type { Retrospectiva } from './lib/tipos'
@@ -97,6 +98,7 @@ function Encarte({
     if (focarCapa) document.getElementById('titulo-capa')?.focus()
   }, [focarCapa])
   const titular = ret.meta.titular
+  const textosWr = textosWrapped(titular)
   useEffect(() => {
     document.title = titular
       ? `Retrospectiva de ${titular} · todos os anos`
@@ -223,8 +225,8 @@ function Encarte({
         <Faixa
           numero={7}
           id="wrapped"
-          titulo="Você × Wrapped"
-          sub={`O seu Wrapped refeito com o histórico inteiro: artistas por tempo ouvido, músicas por escutas. ${fraseJanela(ret.meta.wrapped_fim)}`}
+          titulo={textosWr.titulo}
+          sub={`${textosWr.oSeuWrapped} refeito com o histórico inteiro: artistas por tempo ouvido, músicas por escutas. ${fraseJanela(ret.meta.wrapped_fim)}`}
         >
           <VoceWrapped analises={a} meta={ret.meta} ano={ano} aoEscolherAno={setAno} />
         </Faixa>

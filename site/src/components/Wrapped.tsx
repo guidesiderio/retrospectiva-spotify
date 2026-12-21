@@ -7,6 +7,7 @@ import {
   fmtMinutosWrapped,
   plural,
   resumoComparacao,
+  textosWrapped,
 } from '../lib/dados'
 import type { ComparacaoTipo, LinhaOficial, LinhaRecalculada } from '../lib/dados'
 import type { Analises, Meta } from '../lib/tipos'
@@ -39,8 +40,13 @@ export function VoceWrapped({ analises, meta, ano, aoEscolherAno }: Props) {
   if (anos.length === 0) {
     return (
       <p className="nota">
-        Este arquivo não traz o Wrapped recalculado (foi gerado por uma versão anterior). Rode{' '}
-        <code>uv run retrospectiva gerar --entrada …</code> de novo para incluir esta faixa.
+        Este arquivo não traz o Wrapped recalculado (foi gerado por uma versão anterior).
+        {!meta.titular && (
+          <>
+            {' '}
+            Rode <code>uv run retrospectiva gerar --entrada …</code> de novo para incluir esta faixa.
+          </>
+        )}
       </p>
     )
   }
@@ -53,6 +59,7 @@ export function VoceWrapped({ analises, meta, ano, aoEscolherAno }: Props) {
   const sintetico = meta.wrapped?.fonte === 'sintetico'
   const minRecalculado = minOficial?.minutos_recalculado ?? janela?.minutos ?? null
   const dif = minOficial ? diferencaMinutos(minOficial.minutos_oficial, minRecalculado) : null
+  const t = textosWrapped(meta.titular)
 
   return (
     <>
@@ -115,7 +122,7 @@ export function VoceWrapped({ analises, meta, ano, aoEscolherAno }: Props) {
           <p className="wr-parcial" role="note">
             <span aria-hidden="true">!</span>
             <span>
-              <b>Ano incompleto.</b> O seu histórico não cobre a janela inteira deste ano, então os
+              <b>Ano incompleto.</b> {t.oHistorico} não cobre a janela inteira deste ano, então os
               números daqui ficam menores que os do Wrapped de verdade.
             </span>
           </p>
@@ -129,7 +136,7 @@ export function VoceWrapped({ analises, meta, ano, aoEscolherAno }: Props) {
               <section className="bloco wr-coluna wr-oficial" aria-labelledby="wr-oficial-titulo">
                 <h3 id="wr-oficial-titulo">
                   <span>Wrapped oficial</span>
-                  <span>{sintetico ? 'sintético' : 'anotado por você'}</span>
+                  <span>{sintetico ? 'sintético' : t.anotadoPor}</span>
                 </h3>
                 <ListaOficial c={artistas} ano={anoVisto} />
                 <ListaOficial c={musicas} ano={anoVisto} />
@@ -142,7 +149,7 @@ export function VoceWrapped({ analises, meta, ano, aoEscolherAno }: Props) {
           <section className="bloco wr-coluna" aria-labelledby="wr-recalculado-titulo">
             <h3 id="wr-recalculado-titulo">
               <span>Recalculado aqui</span>
-              <span>do seu histórico</span>
+              <span>{t.doHistorico}</span>
             </h3>
             <ListaRecalculada c={artistas} />
             <ListaRecalculada c={musicas} />
@@ -150,12 +157,19 @@ export function VoceWrapped({ analises, meta, ano, aoEscolherAno }: Props) {
           {!temOficial && (
             <aside className="wr-como" aria-label="Como comparar com o oficial">
               <p className="wr-como-titulo">Sem o oficial de {anoVisto}</p>
-              <p>
-                Para comparar com o seu Wrapped de verdade, anote o top 5 de artistas, o top 5 de
-                músicas e os minutos em <code>data/wrapped.toml</code> (o modelo comentado está em{' '}
-                <code>docs/wrapped.exemplo.toml</code>) e rode{' '}
-                <code>uv run retrospectiva gerar --entrada …</code> de novo.
-              </p>
+              {meta.titular ? (
+                <p>
+                  O Wrapped oficial deste ano não foi anotado, então aqui aparece só o recálculo a
+                  partir do histórico de {meta.titular}.
+                </p>
+              ) : (
+                <p>
+                  Para comparar com o seu Wrapped de verdade, anote o top 5 de artistas, o top 5 de
+                  músicas e os minutos em <code>data/wrapped.toml</code> (o modelo comentado está em{' '}
+                  <code>docs/wrapped.exemplo.toml</code>) e rode{' '}
+                  <code>uv run retrospectiva gerar --entrada …</code> de novo.
+                </p>
+              )}
             </aside>
           )}
         </div>

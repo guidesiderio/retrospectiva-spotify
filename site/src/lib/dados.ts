@@ -543,6 +543,27 @@ export function fmtDiaMes(mmdd: string): string {
   return `${d === 1 ? '1º' : d} de ${mes}`
 }
 
+/** Textos da faixa "Você × Wrapped": falam com quem lê ("o seu") ou, quando o arquivo tem
+ * titular, sobre o dono do histórico, para o visitante do site publicado. */
+export function textosWrapped(titular: string | null) {
+  if (!titular) {
+    return {
+      titulo: 'Você × Wrapped',
+      oSeuWrapped: 'O seu Wrapped',
+      doHistorico: 'do seu histórico',
+      oHistorico: 'O seu histórico',
+      anotadoPor: 'anotado por você',
+    }
+  }
+  return {
+    titulo: `${titular} × Wrapped`,
+    oSeuWrapped: `O Wrapped de ${titular}`,
+    doHistorico: `do histórico de ${titular}`,
+    oHistorico: `O histórico de ${titular}`,
+    anotadoPor: `anotado por ${titular}`,
+  }
+}
+
 /** A frase que explica a janela do Wrapped recalculado. */
 export function fraseJanela(fim: string): string {
   return `O Spotify não divulga o corte; aqui conta de 1º de janeiro a ${fmtDiaMes(fim)}.`
