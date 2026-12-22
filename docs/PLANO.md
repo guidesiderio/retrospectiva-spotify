@@ -39,7 +39,7 @@ Python 3.12 + uv, DuckDB, gerador de dados sintéticos realista (gostos que muda
 - [x] CLI `retrospectiva gerar --entrada <zip>` que roda tudo e exporta JSON para o site.
 - [x] Site da retrospectiva: narrativa ano a ano, gráficos, cartões compartilháveis; funciona com o JSON exportado.
 - [x] Deploy na Vercel com os dados sintéticos (deixar claro na página que é uma demonstração).
-- [x] README completo e `PENDENCIAS-PARA-VOCE.md` com o passo a passo para pedir o histórico estendido (Spotify → Conta → Privacidade → "Histórico de streaming estendido") e para rodar com o arquivo real quando chegar.
+- [x] README completo, com o passo a passo para pedir o histórico estendido (Spotify → Conta → Privacidade → "Histórico de streaming estendido") e para rodar com o arquivo real quando chegar.
 
 ## Extras
 
