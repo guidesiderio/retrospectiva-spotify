@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { abrirSite, faixa, lerDemo, vigiarErros } from './apoio.ts'
+import { abrirSite, faixa, lerDemo, numerosDasFaixas, vigiarErros } from './apoio.ts'
 
 /** Títulos de faixas que precisam existir (a ordem e a quantidade podem mudar). */
 const FAIXAS_PRINCIPAIS = [
@@ -89,6 +89,34 @@ test.describe('Demonstração', () => {
     await page.reload()
     await expect(botao).toHaveAccessibleName(/Tema: auto/)
     await expect(raiz).not.toHaveAttribute('data-theme')
+  })
+})
+
+test.describe('Gêneros', () => {
+  const sequencia = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
+
+  test('com gêneros, a faixa aparece e a numeração vai de 1 a 15', async ({ page }) => {
+    await abrirSite(page)
+    await expect(page.getByRole('heading', { level: 2, name: 'Faixa 6: Os gêneros' })).toBeVisible()
+    expect(await numerosDasFaixas(page)).toEqual(sequencia(15))
+  })
+
+  test('sem gêneros, a faixa some sem deixar menção nem buraco na numeração', async ({ page }) => {
+    const erros = vigiarErros(page)
+    const dados = lerDemo()
+    dados.meta.generos = null
+    Object.assign(dados.analises as object, {
+      generos_por_ano: [],
+      generos_geral: [],
+      cobertura_generos: [],
+    })
+    await page.route('**/dados/retrospectiva.json', (rota) => rota.fulfill({ json: dados }))
+    await abrirSite(page)
+
+    await expect(page.locator('#generos')).toHaveCount(0)
+    await expect(page.locator('body')).not.toContainText(/gênero/i)
+    expect(await numerosDasFaixas(page)).toEqual(sequencia(14))
+    expect(erros, erros.join('\n')).toEqual([])
   })
 })
 

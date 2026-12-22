@@ -22,7 +22,7 @@ Definida com o Guilherme em 2026-12-11. O projeto termina quando todos os itens 
 
 ## Situação dos dados
 
-O arquivo real ainda não existe: o Guilherme precisa pedi-lo (pode levar até 30 dias). Por isso o projeto inteiro deve funcionar primeiro com dados sintéticos fiéis ao formato oficial, e trocar para os reais com um único comando quando o arquivo chegar.
+O arquivo real chegou em 2026-12-19 e fica em `data/`, fora do git. O projeto foi feito primeiro com dados sintéticos fiéis ao formato oficial, que continuam no repositório como demonstração.
 
 - Formato: arquivos `Streaming_History_Audio_*.json` (e `Streaming_History_Video_*.json`) dentro de um zip, cada um uma lista de registros com campos como `ts`, `platform`, `ms_played`, `conn_country`, `master_metadata_track_name`, `master_metadata_album_artist_name`, `master_metadata_album_album_name`, `spotify_track_uri`, `episode_name`, `episode_show_name`, `spotify_episode_uri`, `reason_start`, `reason_end`, `shuffle`, `skipped`, `offline`, `offline_timestamp`, `incognito_mode` (confira a documentação atual do Spotify, "Understanding my data", e registre o formato em `docs/dados.md`).
 
@@ -44,7 +44,7 @@ Python 3.12 + uv, DuckDB, gerador de dados sintéticos realista (gostos que muda
 ## Extras
 
 - [x] Modo "privado": gerar o site localmente com os dados reais sem publicar.
-- [x] Enriquecimento opcional com gêneros via API do Spotify (só se não exigir conta nova; senão registrar como ideia). Feito com o MusicBrainz, que não exige conta (a API do Spotify exige app com Premium; ver DECISOES).
+- [x] Enriquecimento opcional com gêneros via API do Spotify (só se não exigir conta nova; senão registrar como ideia). Feito com o MusicBrainz, que não exige conta (a API do Spotify exige app com Premium; ver DECISOES). O site publicado ficou sem gêneros por decisão do Guilherme em 2026-12-22.
 
 ## Melhorias futuras
 

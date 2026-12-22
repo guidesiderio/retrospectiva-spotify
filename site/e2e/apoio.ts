@@ -35,6 +35,12 @@ export async function abrirSite(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: /horas de escuta/ })).toBeVisible()
 }
 
+/** Números das faixas na ordem em que aparecem ("Faixa 2: Ano a ano" → 2). */
+export async function numerosDasFaixas(page: Page): Promise<number[]> {
+  const titulos = await page.getByRole('heading', { level: 2, name: /^Faixa \d+: / }).allTextContents()
+  return titulos.map((t) => Number(/^Faixa (\d+)/.exec(t)?.[1]))
+}
+
 /** Seção de uma faixa pelo título, sem depender do número dela ("Faixa 2: Ano a ano"). */
 export function faixa(page: Page, titulo: string) {
   return page.getByRole('region', { name: new RegExp(`${titulo}$`) })

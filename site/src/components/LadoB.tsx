@@ -410,6 +410,7 @@ export function Plataformas({ linhas }: { linhas: PlataformaAno[] }) {
   return <BarrasPorAno fatias={fatias} ordem={ordem} rotulo="plataforma" outros="Outras" />
 }
 
+/** Só é montado quando o arquivo tem gêneros (ver App.tsx). */
 export function Generos({
   porAno,
   geral,
@@ -425,24 +426,6 @@ export function Generos({
     const g = generosComOutros(porAno)
     return { ordem: g.ordem, fatias: fatiasComCobertura(g.fatias, coberturaAnos) }
   }, [porAno, coberturaAnos])
-  if (porAno.length === 0 && fonte !== null && fonte !== 'sintetico') {
-    return (
-      <p className="nota">
-        O comando <code>retrospectiva generos</code> já rodou, mas nenhum dos artistas consultados
-        foi encontrado no MusicBrainz (gênero conhecido em 0% das horas). A busca exige o nome
-        idêntico ao do MusicBrainz; aumentar <code>--limite</code> pode ajudar.
-      </p>
-    )
-  }
-  if (porAno.length === 0) {
-    return (
-      <p className="nota">
-        Este arquivo não tem gêneros: o histórico do Spotify não traz essa informação. Para
-        incluir, rode <code>retrospectiva generos --entrada my_spotify_data.zip</code> (consulta o
-        MusicBrainz só com o nome de cada artista) e gere o arquivo de novo.
-      </p>
-    )
-  }
   // Arquivos de versões antigas não trazem a cobertura: nesse caso a frase é omitida.
   const total = coberturaAnos.length > 0 ? coberturaTotal(coberturaAnos) : null
   return (

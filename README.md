@@ -21,7 +21,7 @@ Guilherme, e qualquer pessoa pode abrir a própria lá embaixo, em "Toque o seu 
 - o artista de cada **fase** (semestres seguidos com o mesmo líder);
 - estações do ano, taxa de pulo por artista, primeira vez que ouviu cada favorito;
 - descobertas por ano, sessões de escuta (pausa de 30 min fecha a sessão), plataformas e podcasts;
-- **gêneros** de cada ano (opcional, via MusicBrainz);
+- **gêneros** de cada ano (opcional, via MusicBrainz; o site publicado não usa);
 - **o Wrapped oficial bate com a conta feita a partir do histórico?** (opcional, comparando com os
   números que você digita de cada Wrapped);
 - e uma **playlist** com as músicas que voltaram, pronta para colar no Spotify.
@@ -100,7 +100,8 @@ O CI (GitHub Actions) roda os três blocos: Python, site (lint, Vitest, build) e
 
 ### Com o seu histórico real
 
-1. Peça o histórico estendido (passo a passo em [`PENDENCIAS-PARA-VOCE.md`](PENDENCIAS-PARA-VOCE.md)).
+1. No site do Spotify, em Conta → Privacidade, peça o "Histórico de streaming estendido" (pode levar
+   até 30 dias).
 2. Quando o e-mail chegar, baixe `my_spotify_data.zip` para `data/` (a pasta está fora do git).
 3. Rode o modo privado (abaixo) ou só `uv run retrospectiva gerar --entrada data/my_spotify_data.zip`
    e arraste `saida/retrospectiva.json` para o site publicado: o arquivo é lido no navegador e não
@@ -119,9 +120,12 @@ uv run retrospectiva gerar --entrada data/my_spotify_data.zip     # usa o cache 
 - Só o **nome do artista** sai do computador; o resto do histórico não.
 - Respeita o limite de 1 requisição por segundo; Ctrl+C interrompe sem perder o que já veio, e
   rodar de novo só consulta quem falta. `--limite N` muda quantos artistas.
+- Se parar com "HTTP Error 503", o MusicBrainz está sobrecarregado: espere um pouco e rode de novo.
 - Opcional: `MUSICBRAINZ_CONTATO=seu-email-ou-site` no ambiente entra no User-Agent, como o
   MusicBrainz recomenda.
-- `gerar` e `privado` aceitam `--generos outro.json` e `--sem-generos`.
+- `gerar`, `privado` e `publicar` aceitam `--generos outro.json` e `--sem-generos`.
+- Sem gêneros, o site omite a faixa "Os gêneros" e renumera as seguintes. É o caso do site
+  publicado (motivo em [DECISOES](docs/DECISOES.md)).
 
 ### Comparar com o Wrapped oficial (opcional)
 
@@ -171,14 +175,15 @@ Parquet estão no `.gitignore`. Opções: `--porta`, `--sem-build` (usa o `site/
 
 ```bash
 cd site && vercel link --project retrospectiva-spotify --yes && cd ..   # só na primeira vez
-uv run retrospectiva publicar --entrada data/my_spotify_data.zip --titular Guilherme
+uv run retrospectiva publicar --entrada data/my_spotify_data.zip --titular Guilherme --sem-generos
 ```
 
 Gera o JSON real numa pasta temporária, constrói o site e monta `privado/publicar/` no formato
 da Build Output API da Vercel (`.vercel/output/static/`, com o JSON real no lugar da
 demonstração). Depois roda `vercel deploy --prebuilt --prod`: a Vercel recebe o site pronto e
 não constrói nada. O JSON real não passa pelo git. `--titular` põe "retrospectiva de ..." na
-capa e no título da aba; `--sem-deploy` só monta a pasta. O deploy automático pelo GitHub está
+capa e no título da aba; `--sem-generos` ignora o `data/generos.json`, se existir; `--sem-deploy`
+só monta a pasta. O deploy automático pelo GitHub está
 desligado (`vercel.json`), para um push não trocar o site publicado.
 
 ### Publicar a demonstração
@@ -208,9 +213,8 @@ A ingestão e as 23 análises sobre ~100 mil registros levam poucos segundos num
 
 ## Limitações
 
-- **O histórico real ainda não foi testado**: tudo foi validado com dados sintéticos fiéis ao
-  formato documentado. O Spotify muda campos de vez em quando; confira o PDF
-  `Read Me First - Extended Streaming History.pdf` que vem no zip e ajuste `docs/dados.md`.
+- O formato foi conferido com um único histórico real, em 2026-12-21 (`docs/dados.md`). O Spotify
+  muda campos de vez em quando; confira o PDF que vem no zip se algo parecer errado.
 - `ts` é o **fim** da reprodução; o início é estimado como `ts - ms_played`.
 - Fuso fixo por execução (`America/Fortaleza` por padrão): viagens a outros fusos aparecem no
   horário de casa.

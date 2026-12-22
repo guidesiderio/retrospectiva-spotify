@@ -147,3 +147,15 @@ Formato: data, decisão, motivo, alternativas consideradas.
   ambiente), que exigiria mais infraestrutura para o mesmo resultado.
 - **Consequência:** um `vercel deploy` comum a partir de `site/` volta o site à demonstração.
   Para atualizar os dados reais, rode `publicar` de novo.
+
+## 2026-12-22 — Site publicado sem gêneros
+
+- **Decisão:** o projeto termina sem os gêneros do histórico real. Quando o arquivo não tem
+  gêneros, o site omite a faixa e renumera as seguintes, em vez de explicar como rodar a busca.
+- **Motivo:** o MusicBrainz estava lento e instável (503 seguidos) e a busca parou em 32 de 200
+  artistas, 10 deles sem gênero. Publicar essa parte daria uma cobertura baixa e enganosa, e a
+  instrução de como rodar a busca não serve a quem visita o site.
+- **Consequência:** republicar exige `--sem-generos` enquanto houver um `data/generos.json`
+  parcial, porque o `publicar` usa esse arquivo sozinho quando ele existe.
+- **Alternativas:** insistir no MusicBrainz (sem prazo); publicar a busca parcial; outra fonte
+  (exige cadastro, ver a decisão de 2026-12-10).

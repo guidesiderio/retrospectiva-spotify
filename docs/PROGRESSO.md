@@ -2,6 +2,19 @@
 
 Entradas mais recentes no topo.
 
+## 2026-12-22 — projeto encerrado sem os gêneros
+
+Por decisão do Guilherme, o site publicado fica sem gêneros. O MusicBrainz estava lento e instável
+(erros 503 seguidos): a busca foi interrompida com 32 dos 200 artistas consultados, 10 deles sem
+gênero. O comando `retrospectiva generos` continua no código como opcional.
+
+- Site: sem gêneros no arquivo, a faixa "Os gêneros" não aparece e as seguintes são renumeradas
+  (14 faixas em vez de 15). Com gêneros, como na demonstração, nada muda. Dois testes de ponta a
+  ponta novos, um para cada caso.
+- Site republicado com `publicar --sem-generos`, para a busca parcial não entrar.
+- `PENDENCIAS-PARA-VOCE.md` só tem o Wrapped, que é opcional; README e PLANO corrigidos onde
+  ainda diziam que o histórico real não tinha chegado ou sido testado.
+
 ## 2026-12-21 — texto da faixa "Você × Wrapped" com titular
 
 Com `meta.titular`, a faixa fala do dono em vez de falar com o leitor: "Guilherme × Wrapped",
